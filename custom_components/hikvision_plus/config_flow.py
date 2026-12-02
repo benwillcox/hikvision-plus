@@ -29,7 +29,11 @@ from homeassistant.helpers.selector import (
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_CAMERA_PASSWORD,
+    CONF_CAMERA_USERNAME,
     CONF_CHANNELS,
+    CONF_DIRECT_CAMERA_DETECTIONS,
+    CONF_DIRECT_CAMERA_PREVIEWS,
     CONF_EVENTS,
     CONF_RTSP_PORT,
     CONF_SNAPSHOT_STREAM,
@@ -173,20 +177,35 @@ class HikvisionOptionsFlow(OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
-        if user_input is not None:
-            zone = (user_input.get(CONF_TIMEZONE) or "").strip()
-            if zone and _zone_unknown(zone):
-                errors[CONF_TIMEZONE] = "bad_timezone"
-            else:
-                return self.async_create_entry(data={**user_input, CONF_TIMEZONE: zone})
-
+        current = self.config_entry.options
         coordinator = getattr(self.config_entry, "runtime_data", None)
         channels = coordinator.api.channels if coordinator else []
+        if user_input is not None:
+            zone = (user_input.get(CONF_TIMEZONE) or "").strip()
+            direct_detections = user_input.get(CONF_DIRECT_CAMERA_DETECTIONS, True)
+            direct_previews = user_input.get(CONF_DIRECT_CAMERA_PREVIEWS, True)
+            username = (
+                user_input.get(CONF_CAMERA_USERNAME) or current.get(CONF_CAMERA_USERNAME) or ""
+            ).strip()
+            password = user_input.get(CONF_CAMERA_PASSWORD) or current.get(CONF_CAMERA_PASSWORD)
+            if zone and _zone_unknown(zone):
+                errors[CONF_TIMEZONE] = "bad_timezone"
+            elif (direct_detections or direct_previews) and (not username or not password):
+                errors["base"] = "camera_credentials_required"
+            else:
+                options = {**user_input, CONF_TIMEZONE: zone}
+                options.pop("camera_detection_channels", None)
+                if username:
+                    options[CONF_CAMERA_USERNAME] = username
+                if password:
+                    options[CONF_CAMERA_PASSWORD] = password
+                return self.async_create_entry(data=options)
+
         options = [
             SelectOptionDict(value=str(c.id), label=f"{c.id}: {c.name}")
             for c in channels
         ]
-        current = self.config_entry.options
+        current = user_input if user_input is not None else current
 
         # Only offer what this device actually declares; a capable NVR supports
         # a lot of event types and most people want a handful of them.
@@ -242,6 +261,21 @@ class HikvisionOptionsFlow(OptionsFlow):
                     CONF_TIMEZONE,
                     description={"suggested_value": current.get(CONF_TIMEZONE, "")},
                 ): str,
+                vol.Optional(
+                    CONF_DIRECT_CAMERA_DETECTIONS,
+                    default=current.get(CONF_DIRECT_CAMERA_DETECTIONS, True),
+                ): BooleanSelector(),
+                vol.Optional(
+                    CONF_DIRECT_CAMERA_PREVIEWS,
+                    default=current.get(CONF_DIRECT_CAMERA_PREVIEWS, True),
+                ): BooleanSelector(),
+                vol.Optional(
+                    CONF_CAMERA_USERNAME,
+                    default=current.get(CONF_CAMERA_USERNAME, ""),
+                ): str,
+                vol.Optional(CONF_CAMERA_PASSWORD): TextSelector(
+                    TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                ),
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)

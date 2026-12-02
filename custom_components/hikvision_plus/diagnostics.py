@@ -8,9 +8,19 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 
+from .const import CONF_CAMERA_PASSWORD, CONF_CAMERA_USERNAME
 from .coordinator import HikvisionConfigEntry
 
-REDACT = {CONF_PASSWORD, CONF_USERNAME, CONF_HOST, "serial", "mac", "ip_address"}
+REDACT = {
+    CONF_PASSWORD,
+    CONF_USERNAME,
+    CONF_HOST,
+    CONF_CAMERA_PASSWORD,
+    CONF_CAMERA_USERNAME,
+    "serial",
+    "mac",
+    "ip_address",
+}
 
 
 async def async_get_config_entry_diagnostics(

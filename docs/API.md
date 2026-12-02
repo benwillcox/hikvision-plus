@@ -1,6 +1,6 @@
 # Hikvision NVR — REST API
 
-Every endpoint lives under `/api/hikvision_nvr/` on your Home Assistant host and
+Every endpoint lives under `/api/hikvision_plus/` on your Home Assistant host and
 uses **Home Assistant's own authentication**. There is no separate account, no
 separate token, no separate permission model: if a token can read
 `/api/states`, it can use this API.
@@ -22,7 +22,7 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6…
 
 ```bash
 curl -H "Authorization: Bearer $HA_TOKEN" \
-     https://homeassistant.local:8123/api/hikvision_nvr/devices
+     https://homeassistant.local:8123/api/hikvision_plus/devices
 ```
 
 ### Signed URLs — for `<img>`, `<video>` and native players
@@ -32,7 +32,7 @@ a path over the WebSocket API and use the result as a plain URL:
 
 ```json
 { "id": 7, "type": "auth/sign_path",
-  "path": "/api/hikvision_nvr/DS-7608NI…WCVU/1/snapshot", "expires": 300 }
+  "path": "/api/hikvision_plus/DS-7608NI…WCVU/1/snapshot", "expires": 300 }
 ```
 
 The reply contains `path` with a `?authSig=…` query appended. That URL is valid
@@ -80,7 +80,7 @@ UTC ISO 8601.
 
 ## 3. Endpoints
 
-### `GET /api/hikvision_nvr/devices`
+### `GET /api/hikvision_plus/devices`
 
 Every configured NVR with its channels and disks. This is the discovery call an
 app should make first.
@@ -116,7 +116,7 @@ app should make first.
 
 ---
 
-### `GET /api/hikvision_nvr/{device_id}/channels`
+### `GET /api/hikvision_plus/{device_id}/channels`
 
 The channel list on its own, with ready-made URLs.
 
@@ -124,13 +124,13 @@ The channel list on its own, with ready-made URLs.
 { "channels": [
   { "id": 1, "name": "Garage entrance", "online": true, "ptz": false,
     "streams": [1, 2],
-    "snapshot_url": "/api/hikvision_nvr/DS-7608…WCVU/1/snapshot",
-    "live_url": "/api/hikvision_nvr/DS-7608…WCVU/1/live" } ] }
+    "snapshot_url": "/api/hikvision_plus/DS-7608…WCVU/1/snapshot",
+    "live_url": "/api/hikvision_plus/DS-7608…WCVU/1/live" } ] }
 ```
 
 ---
 
-### `GET /api/hikvision_nvr/{device_id}/recording`
+### `GET /api/hikvision_plus/{device_id}/recording`
 
 Which channels the recorder is recording right now, from its working status
 (JSON where the firmware offers it, XML otherwise). Cheap enough to poll every
@@ -140,27 +140,29 @@ few seconds while a page is on screen; the card uses it for its REC badges.
 { "channels": { "1": true, "2": false, "5": true } }
 ```
 
-### `GET /api/hikvision_nvr/{device_id}/{channel}/snapshot`
+### `GET /api/hikvision_plus/{device_id}/{channel}/snapshot`
 
-A JPEG, right now.
+A JPEG, right now. With no `stream` parameter and direct previews enabled,
+cameras are asked for a 640 × 360 JPEG using their configured camera
+credentials. If the camera request fails, a warning is logged and the NVR
+snapshot is used. An explicit `stream` always selects the NVR snapshot.
 
 | Query | Default | Notes |
 |---|---|---|
 | `stream` | `2` | `1` = main stream (full resolution), `2` = sub stream. |
 
-Returns `image/jpeg` with `Cache-Control: no-store`. On the test rig a sub-stream
-snapshot is ~29 KB and returns in well under a second — cheap enough to poll
-every few seconds for a thumbnail wall.
+Returns `image/jpeg` with `Cache-Control: no-store`. Actual dimensions depend on
+the camera or recorder.
 
 ```bash
 curl -H "Authorization: Bearer $HA_TOKEN" \
      -o front.jpg \
-     "https://homeassistant.local:8123/api/hikvision_nvr/192.168.1.10/1/snapshot?stream=1"
+     "https://homeassistant.local:8123/api/hikvision_plus/192.168.1.10/1/snapshot?stream=1"
 ```
 
 ---
 
-### `GET /api/hikvision_nvr/{device_id}/{channel}/live`
+### `GET /api/hikvision_plus/{device_id}/{channel}/live`
 
 Starts (or reuses) a live HLS stream and returns where to play it.
 
@@ -188,7 +190,7 @@ calling this repeatedly for the same channel is free.
 
 ---
 
-### `GET /api/hikvision_nvr/{device_id}/{channel}/recordings`
+### `GET /api/hikvision_plus/{device_id}/{channel}/recordings`
 
 Search recorded segments.
 
@@ -214,8 +216,8 @@ Search recorded segments.
       "duration": 2302,
       "event_type": "motion",
       "size": 17581108,
-      "playback_url": "/api/hikvision_nvr/…/1/playback?start=…&end=…",
-      "download_url": "/api/hikvision_nvr/…/1/download?start=…&end=…"
+      "playback_url": "/api/hikvision_plus/…/1/playback?start=…&end=…",
+      "download_url": "/api/hikvision_plus/…/1/download?start=…&end=…"
     }
   ]
 }
@@ -227,7 +229,7 @@ pages through that for you, so `limit=1000` returns 1000.
 
 ---
 
-### `GET /api/hikvision_nvr/{device_id}/{channel}/timeline`
+### `GET /api/hikvision_plus/{device_id}/{channel}/timeline`
 
 The same recordings collapsed into contiguous blocks — what a scrubber actually
 needs. A day of motion clips becomes a handful of bars instead of 800 rows.
@@ -251,7 +253,7 @@ needs. A day of motion clips becomes a handful of bars instead of 800 rows.
 
 ---
 
-### `GET /api/hikvision_nvr/{device_id}/{channel}/playback`
+### `GET /api/hikvision_plus/{device_id}/{channel}/playback`
 
 Plays back a time range from the NVR's disks over HLS.
 
@@ -268,8 +270,8 @@ Plays back a time range from the NVR's disks over HLS.
   "start": "2026-08-10T00:00:24+00:00",
   "end": "2026-08-10T00:02:15+00:00",
   "duration": 111,
-  "mp4_url": "/api/hikvision_nvr/…/1/clip/1786419624/1786419735.mp4",
-  "download_url": "/api/hikvision_nvr/…/1/save/1786419624/1786419735.mp4",
+  "mp4_url": "/api/hikvision_plus/…/1/clip/1786419624/1786419735.mp4",
+  "download_url": "/api/hikvision_plus/…/1/save/1786419624/1786419735.mp4",
   "rtsp_url": "rtsp://192.168.1.10:554/Streaming/tracks/101/?starttime=20260810T000024Z&endtime=20260810T000215Z"
 }
 ```
@@ -284,7 +286,8 @@ a bare `<video>` tag, seeks natively, starts sooner than HLS, and is signable
 with `auth/sign_path` (its times are in the path, not the query). `hls_url` is
 kept for HLS-only clients, but note that Home Assistant's stream worker crashes
 on recordings carrying a G.722.1 audio track — common on these NVRs — so HLS
-playback can stall at 0:00 where `mp4_url` works. The MP4 path drops audio.
+playback can stall at 0:00 where `mp4_url` works. The MP4 path converts supported
+audio codecs to AAC and drops unsupported audio.
 
 Seeking = calling this again with a new `start`. Asking for a range that is
 already playing returns the same stream instead of starting a second one, which
@@ -292,7 +295,7 @@ is what makes scrubbing feel immediate.
 
 ---
 
-### `GET /api/hikvision_nvr/{device_id}/{channel}/download`
+### `GET /api/hikvision_plus/{device_id}/{channel}/download`
 
 The recording as an MP4 file, as fast as the network allows.
 
@@ -312,7 +315,7 @@ off the device as whole segments, so a one minute request otherwise drags the
 twenty minute segment containing it. `-c copy` snaps to a keyframe, so the
 result is the requested window give or take a GOP.
 
-### `GET /api/hikvision_nvr/{device_id}/{channel}/save/{start}/{end}.mp4`
+### `GET /api/hikvision_plus/{device_id}/{channel}/save/{start}/{end}.mp4`
 
 The same download, with the times as **Unix seconds in the path** so the URL
 can be signed with `auth/sign_path` and handed to an `<a download>` — which is
@@ -321,7 +324,7 @@ list, so a query-string URL cannot be signed.
 
 ---
 
-### `GET /api/hikvision_nvr/{device_id}/{channel}/clip/{start}/{end}.mp4`
+### `GET /api/hikvision_plus/{device_id}/{channel}/clip/{start}/{end}.mp4`
 
 The recording as a fragmented MP4, video only, streamed as ffmpeg remuxes it
 from the playback RTSP. This is the *playback* path: it begins at the exact
@@ -330,18 +333,25 @@ are **Unix seconds in the path** so the URL can be signed and handed straight
 to a player. Max 2 hours.
 
 ```html
-<video src="/api/hikvision_nvr/DS-7608…/1/clip/1786419624/1786419735.mp4?authSig=…"
+<video src="/api/hikvision_plus/DS-7608…/1/clip/1786419624/1786419735.mp4?authSig=…"
        autoplay muted controls playsinline></video>
 ```
 
 ---
 
-### `GET /api/hikvision_nvr/{device_id}/{channel}/detections`
+### `GET /api/hikvision_plus/{device_id}/{channel}/detections`
 
-Person and vehicle detections from the recorder's smart search (AcuSense), for
-drawing on a timeline. `start` / `end` as above; a range within one local day is
-answered from a kept index (only the minutes since it was last brought up to
-date are asked of the recorder).
+Person and vehicle detections for drawing on a timeline. `start` / `end` as
+above. When direct detections are disabled, results come from the recorder's
+smart search (AcuSense); a range within one local day is answered from a kept
+index.
+
+When direct camera detections are enabled in the integration options, classified
+live camera alerts are used instead of NVR search. They are retained for 30 days, beginning
+when the listener is enabled. A JPEG sent with an alert is saved in Home
+Assistant's private storage for the same retention period; otherwise its
+`picture` is null. Images cannot be added retroactively. Alerts missed while
+Home Assistant or the camera is disconnected cannot be recovered.
 
 ```json
 {
@@ -357,11 +367,11 @@ date are asked of the recorder).
 `picture` is a reference for the two picture endpoints:
 
 - `GET …/{channel}/detection_picture/{track}/{name}/{size}.jpg` — the
-  recorder's full-size still.
+  recorder's full-size still or a saved camera alert image.
 - `GET …/{channel}/detection_thumb/{track}/{name}/{size}.jpg` — a 320 px copy,
   made once and kept for 7 days.
 
-### `GET /api/hikvision_nvr/{device_id}/events`
+### `GET /api/hikvision_plus/{device_id}/events`
 
 The last 200 pushed events, newest last.
 
@@ -384,7 +394,7 @@ For real-time push, prefer Home Assistant's WebSocket `subscribe_events` on
 
 ---
 
-### `POST /api/hikvision_nvr/{device_id}/{channel}/ptz`
+### `POST /api/hikvision_plus/{device_id}/{channel}/ptz`
 
 Only valid on channels where `ptz` is `true`.
 
@@ -400,13 +410,13 @@ Returns `{"ok": true}`.
 
 ## 4. Services (for automations and the HA service API)
 
-Callable over `POST /api/services/hikvision_nvr/{service}` as well as from
+Callable over `POST /api/services/hikvision_plus/{service}` as well as from
 automations.
 
-### `hikvision_nvr.search_recordings` → returns a response
+### `hikvision_plus.search_recordings` → returns a response
 
 ```yaml
-action: hikvision_nvr.search_recordings
+action: hikvision_plus.search_recordings
 data:
   channel: 4
   start_time: "2026-08-10 00:00:00"
@@ -416,12 +426,12 @@ data:
 response_variable: clips
 ```
 
-### `hikvision_nvr.export_recording` → returns a response
+### `hikvision_plus.export_recording` → returns a response
 
-Remuxes a range into `config/media/hikvision_nvr/` as a real MP4.
+Remuxes a range into `config/media/hikvision_plus/` as a real MP4.
 
 ```yaml
-action: hikvision_nvr.export_recording
+action: hikvision_plus.export_recording
 data:
   channel: 4
   start_time: "2026-08-10 03:14:00"
@@ -433,26 +443,26 @@ response_variable: clip
 
 Max range 2 hours. `filename` must be a bare file name — paths are rejected.
 
-### `hikvision_nvr.ptz`
+### `hikvision_plus.ptz`
 
 ```yaml
-action: hikvision_nvr.ptz
+action: hikvision_plus.ptz
 data: { channel: 2, pan: 30, duration: 1.5 }   # or: { channel: 2, preset: 1 }
 ```
 
-### `hikvision_nvr.ptz_aim`
+### `hikvision_plus.ptz_aim`
 
 Points a PTZ camera at a spot in its picture (Hikvision 3D positioning), or
 zooms in to a box. `x` / `y` are percent from the left / top edge; `x2` / `y2`
 are the box's bottom-right corner.
 
 ```yaml
-action: hikvision_nvr.ptz_aim
+action: hikvision_plus.ptz_aim
 data: { channel: 1, x: 70, y: 40 }                  # look there
 # data: { channel: 1, x: 40, y: 30, x2: 60, y2: 50 }   # zoom in to that box
 ```
 
-### `hikvision_nvr.ptz_presets` → returns a response
+### `hikvision_plus.ptz_presets` → returns a response
 
 The presets someone has named, as `{"presets": [{"id": 3, "name": "Driveway"}]}`.
 A Hikvision PTZ reports every slot as enabled with a default name ("Preset 17"),
@@ -460,7 +470,7 @@ so unnamed slots are left out; so are the numbers it treats as commands (33-46,
 50, 92-105: patrols, scans, limits, and 94, *Remote reboot*). Name a preset in
 the camera's web page to have it listed.
 
-### `hikvision_nvr.reboot`
+### `hikvision_plus.reboot`
 
 Needs an admin account on the NVR.
 

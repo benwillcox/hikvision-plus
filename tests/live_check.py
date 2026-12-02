@@ -21,7 +21,7 @@ _SPEC = importlib.util.spec_from_file_location(
     "hikvision_isapi",
     Path(__file__).resolve().parents[1]
     / "custom_components"
-    / "hikvision_nvr"
+    / "hikvision_plus"
     / "isapi.py",
 )
 _MODULE = importlib.util.module_from_spec(_SPEC)

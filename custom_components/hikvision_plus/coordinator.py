@@ -17,6 +17,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
+from .camera_detections import CameraDetections
 from .const import DOMAIN, EVENT_AUTO_OFF, SCAN_INTERVAL, SIGNAL_EVENT, STORAGE_EVENTS
 from .isapi import (
     DEVICE_EVENTS,
@@ -93,6 +94,7 @@ class HikvisionCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Short history so apps that poll /events do not miss a burst.
         self.recent_events: deque[Event] = deque(maxlen=200)
         self._listener: asyncio.Task | None = None
+        self.camera_detections = CameraDetections(hass, entry, api)
 
     @property
     def device_id(self) -> str:

@@ -1,6 +1,6 @@
 """REST API for third-party apps.
 
-Everything lives under ``/api/hikvision_nvr/`` and uses Home Assistant's own
+Everything lives under ``/api/hikvision_plus/`` and uses Home Assistant's own
 authentication -- a long-lived access token or an OAuth bearer token in the
 ``Authorization`` header, exactly like ``/api/states``. No separate account
 system, no separate permission model.
@@ -190,10 +190,10 @@ class _BaseView(HomeAssistantView):
 
 
 class DevicesView(_BaseView):
-    """GET /api/hikvision_nvr/devices"""
+    """GET /api/hikvision_plus/devices"""
 
-    url = "/api/hikvision_nvr/devices"
-    name = "api:hikvision_nvr:devices"
+    url = "/api/hikvision_plus/devices"
+    name = "api:hikvision_plus:devices"
 
     async def get(self, request: web.Request) -> web.Response:
         hass = request.app["hass"]
@@ -231,10 +231,10 @@ class DevicesView(_BaseView):
 
 
 class RecordingStatusView(_BaseView):
-    """GET /api/hikvision_nvr/{device_id}/recording"""
+    """GET /api/hikvision_plus/{device_id}/recording"""
 
-    url = "/api/hikvision_nvr/{device_id}/recording"
-    name = "api:hikvision_nvr:recording"
+    url = "/api/hikvision_plus/{device_id}/recording"
+    name = "api:hikvision_plus:recording"
 
     @_handle_errors
     async def get(self, request: web.Request, device_id: str) -> web.Response:
@@ -244,10 +244,10 @@ class RecordingStatusView(_BaseView):
 
 
 class ChannelsView(_BaseView):
-    """GET /api/hikvision_nvr/{device_id}/channels"""
+    """GET /api/hikvision_plus/{device_id}/channels"""
 
-    url = "/api/hikvision_nvr/{device_id}/channels"
-    name = "api:hikvision_nvr:channels"
+    url = "/api/hikvision_plus/{device_id}/channels"
+    name = "api:hikvision_plus:channels"
 
     @_handle_errors
     async def get(self, request: web.Request, device_id: str) -> web.Response:
@@ -263,10 +263,10 @@ class ChannelsView(_BaseView):
                         "streams": c.streams,
                         "has_audio": c.has_audio,
                         "snapshot_url": (
-                            f"/api/hikvision_nvr/{coordinator.slug}/{c.id}/snapshot"
+                            f"/api/hikvision_plus/{coordinator.slug}/{c.id}/snapshot"
                         ),
                         "live_url": (
-                            f"/api/hikvision_nvr/{coordinator.slug}/{c.id}/live"
+                            f"/api/hikvision_plus/{coordinator.slug}/{c.id}/live"
                         ),
                         "entity_id": _camera_entity_id(
                             request.app["hass"], coordinator, c.id
@@ -279,10 +279,10 @@ class ChannelsView(_BaseView):
 
 
 class SnapshotView(_BaseView):
-    """GET /api/hikvision_nvr/{device_id}/{channel}/snapshot"""
+    """GET /api/hikvision_plus/{device_id}/{channel}/snapshot"""
 
-    url = "/api/hikvision_nvr/{device_id}/{channel}/snapshot"
-    name = "api:hikvision_nvr:snapshot"
+    url = "/api/hikvision_plus/{device_id}/{channel}/snapshot"
+    name = "api:hikvision_plus:snapshot"
 
     @_handle_errors
     async def get(
@@ -291,7 +291,11 @@ class SnapshotView(_BaseView):
         coordinator = _get_coordinator(request.app["hass"], device_id)
         chan = _get_channel(coordinator, channel)
         stream = _int_param(request, "stream", 2, 2) or 2
-        image = await coordinator.api.async_snapshot(chan.id, stream)
+        image = None
+        if "stream" not in request.query:
+            image = await coordinator.camera_detections.async_preview(chan.id)
+        if image is None:
+            image = await coordinator.api.async_snapshot(chan.id, stream)
         return web.Response(
             body=image,
             content_type="image/jpeg",
@@ -300,10 +304,10 @@ class SnapshotView(_BaseView):
 
 
 class RecordingsView(_BaseView):
-    """GET /api/hikvision_nvr/{device_id}/{channel}/recordings"""
+    """GET /api/hikvision_plus/{device_id}/{channel}/recordings"""
 
-    url = "/api/hikvision_nvr/{device_id}/{channel}/recordings"
-    name = "api:hikvision_nvr:recordings"
+    url = "/api/hikvision_plus/{device_id}/{channel}/recordings"
+    name = "api:hikvision_plus:recordings"
 
     @_handle_errors
     async def get(
@@ -323,7 +327,7 @@ class RecordingsView(_BaseView):
             offset=offset,
             event_type=request.query.get("event_type"),
         )
-        base = f"/api/hikvision_nvr/{coordinator.slug}/{chan.id}"
+        base = f"/api/hikvision_plus/{coordinator.slug}/{chan.id}"
         return self.json(
             {
                 "channel": chan.id,
@@ -352,15 +356,15 @@ class RecordingsView(_BaseView):
 
 
 class TimelineView(_BaseView):
-    """GET /api/hikvision_nvr/{device_id}/{channel}/timeline
+    """GET /api/hikvision_plus/{device_id}/{channel}/timeline
 
     Same data as /recordings, collapsed into contiguous blocks -- what a
     scrubber actually needs. Adjacent segments less than ``gap`` seconds apart
     are merged so a day of motion clips becomes a handful of bars.
     """
 
-    url = "/api/hikvision_nvr/{device_id}/{channel}/timeline"
-    name = "api:hikvision_nvr:timeline"
+    url = "/api/hikvision_plus/{device_id}/{channel}/timeline"
+    name = "api:hikvision_plus:timeline"
 
     @_handle_errors
     async def get(
@@ -413,10 +417,10 @@ class TimelineView(_BaseView):
 
 
 class LiveView(_BaseView):
-    """GET /api/hikvision_nvr/{device_id}/{channel}/live -> HLS URL."""
+    """GET /api/hikvision_plus/{device_id}/{channel}/live -> HLS URL."""
 
-    url = "/api/hikvision_nvr/{device_id}/{channel}/live"
-    name = "api:hikvision_nvr:live"
+    url = "/api/hikvision_plus/{device_id}/{channel}/live"
+    name = "api:hikvision_plus:live"
 
     @_handle_errors
     async def get(
@@ -448,10 +452,10 @@ class LiveView(_BaseView):
 
 
 class PlaybackView(_BaseView):
-    """GET /api/hikvision_nvr/{device_id}/{channel}/playback -> HLS URL."""
+    """GET /api/hikvision_plus/{device_id}/{channel}/playback -> HLS URL."""
 
-    url = "/api/hikvision_nvr/{device_id}/{channel}/playback"
-    name = "api:hikvision_nvr:playback"
+    url = "/api/hikvision_plus/{device_id}/{channel}/playback"
+    name = "api:hikvision_plus:playback"
 
     @_handle_errors
     async def get(
@@ -462,7 +466,7 @@ class PlaybackView(_BaseView):
         chan = _get_channel(coordinator, channel)
         # stop=1 ends this viewer's playback stream at once (see client= below).
         if request.query.get("stop") in ("1", "true", "yes"):
-            clients = hass.data.setdefault("hikvision_nvr_pb_clients", {})
+            clients = hass.data.setdefault("hikvision_plus_pb_clients", {})
             previous = clients.pop(request.query.get("client", ""), None)
             if previous:
                 await _async_stop_stream(hass, previous)
@@ -471,7 +475,7 @@ class PlaybackView(_BaseView):
         if end - start > timedelta(hours=6):
             raise web.HTTPBadRequest(reason="playback range must not exceed 6 hours")
 
-        base = f"/api/hikvision_nvr/{coordinator.slug}/{chan.id}"
+        base = f"/api/hikvision_plus/{coordinator.slug}/{chan.id}"
         clip = f"{base}/clip/{start.timestamp():.0f}/{end.timestamp():.0f}.mp4"
         payload = {
             "channel": chan.id,
@@ -506,7 +510,7 @@ class PlaybackView(_BaseView):
             # made the next clip stutter on iPhone / iPad.
             client = request.query.get("client")
             if client:
-                clients = hass.data.setdefault("hikvision_nvr_pb_clients", {})
+                clients = hass.data.setdefault("hikvision_plus_pb_clients", {})
                 previous = clients.get(client)
                 if previous and previous != key:
                     await _async_stop_stream(hass, previous)
@@ -520,14 +524,14 @@ class PlaybackView(_BaseView):
 
 
 class DownloadView(_BaseView):
-    """GET /api/hikvision_nvr/{device_id}/{channel}/download?start=&end=
+    """GET /api/hikvision_plus/{device_id}/{channel}/download?start=&end=
 
     The same download as /save, addressed by query string. Kept because it is
     the shape published in docs/API.md.
     """
 
-    url = "/api/hikvision_nvr/{device_id}/{channel}/download"
-    name = "api:hikvision_nvr:download"
+    url = "/api/hikvision_plus/{device_id}/{channel}/download"
+    name = "api:hikvision_plus:download"
 
     @_handle_errors
     async def get(
@@ -540,7 +544,7 @@ class DownloadView(_BaseView):
 
 
 class ClipView(_BaseView):
-    """GET /api/hikvision_nvr/{device_id}/{channel}/clip/{start}/{end}.mp4
+    """GET /api/hikvision_plus/{device_id}/{channel}/clip/{start}/{end}.mp4
 
     Fragmented MP4, remuxed live by ffmpeg and streamed straight to the player.
 
@@ -548,17 +552,17 @@ class ClipView(_BaseView):
     component. These NVRs record a G.722.1 audio track, PyAV cannot name that
     codec, and HA's stream worker dies on it with
     "'AudioStream' object has no attribute 'name'" -- so HLS playback produces a
-    player stuck at 0:00. Dropping audio (-an) sidesteps it; sound is played
-    from the fast route instead (_async_send_range). Fragmented MP4 starts
-    faster than HLS because there is no segmenting step.
+    player stuck at 0:00. Supported audio is converted to AAC; unsupported
+    codecs are dropped. Fragmented MP4 starts faster than HLS because there is
+    no segmenting step.
 
     Times are Unix seconds in the path, not the query string, because signed
     URLs (auth/sign_path) sign an empty parameter list -- a query would break
     the signature that lets <video src> load this without a header.
     """
 
-    url = "/api/hikvision_nvr/{device_id}/{channel}/clip/{start}/{end}.mp4"
-    name = "api:hikvision_nvr:clip"
+    url = "/api/hikvision_plus/{device_id}/{channel}/clip/{start}/{end}.mp4"
+    name = "api:hikvision_plus:clip"
 
     @_handle_errors
     async def get(
@@ -582,24 +586,14 @@ class ClipView(_BaseView):
             get_ffmpeg_manager(hass).binary,
             "-hide_banner", "-loglevel", "error",
             "-rtsp_transport", "tcp",
-            # Cap stream probing: ffmpeg otherwise spends seconds analysing
-            # before it emits anything, which is most of the startup delay.
-            "-probesize", "1000000",
-            "-analyzeduration", "1000000",
-            "-fflags", "+nobuffer+flush_packets",
-            "-flags", "low_delay",
             "-i", source,
-            # Silent on purpose: on this real-time route the MP4 muxer would
-            # hold video back whenever the audio pauses, then release it in a
-            # burst. Sound plays on the fast route (_async_send_range).
-            "-an",
+            *_audio_args(chan),
             "-c:v", "copy",             # no transcode; the NVR's bitstream as-is
             "-f", "mp4",
-            # Every fragment must begin on a keyframe or the browser cannot
-            # start decoding it. Capping fragment duration was tried and made
-            # things worse for exactly that reason -- it closes fragments on a
-            # timer, producing ones that open mid-GOP.
+            # Short fragments let playback start before the next keyframe;
+            # later fragments may depend on earlier ones for decoding.
             "-movflags", "frag_keyframe+empty_moov+default_base_moof",
+            "-frag_duration", "1000000",
             "pipe:1",
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
@@ -646,7 +640,7 @@ class ClipView(_BaseView):
 
 
 class SaveView(_BaseView):
-    """GET /api/hikvision_nvr/{device_id}/{channel}/save/{start}/{end}.mp4
+    """GET /api/hikvision_plus/{device_id}/{channel}/save/{start}/{end}.mp4
 
     A download, as fast as the network allows.
 
@@ -662,8 +656,8 @@ class SaveView(_BaseView):
     search first.
     """
 
-    url = "/api/hikvision_nvr/{device_id}/{channel}/save/{start}/{end}.mp4"
-    name = "api:hikvision_nvr:save"
+    url = "/api/hikvision_plus/{device_id}/{channel}/save/{start}/{end}.mp4"
+    name = "api:hikvision_plus:save"
 
     @_handle_errors
     async def get(
@@ -676,10 +670,10 @@ class SaveView(_BaseView):
 
 
 class EventsView(_BaseView):
-    """GET /api/hikvision_nvr/{device_id}/events -> recent pushed events."""
+    """GET /api/hikvision_plus/{device_id}/events -> recent pushed events."""
 
-    url = "/api/hikvision_nvr/{device_id}/events"
-    name = "api:hikvision_nvr:events"
+    url = "/api/hikvision_plus/{device_id}/events"
+    name = "api:hikvision_plus:events"
 
     @_handle_errors
     async def get(self, request: web.Request, device_id: str) -> web.Response:
@@ -711,10 +705,10 @@ class EventsView(_BaseView):
 
 
 class PtzView(_BaseView):
-    """POST /api/hikvision_nvr/{device_id}/{channel}/ptz"""
+    """POST /api/hikvision_plus/{device_id}/{channel}/ptz"""
 
-    url = "/api/hikvision_nvr/{device_id}/{channel}/ptz"
-    name = "api:hikvision_nvr:ptz"
+    url = "/api/hikvision_plus/{device_id}/{channel}/ptz"
+    name = "api:hikvision_plus:ptz"
 
     @_handle_errors
     async def post(

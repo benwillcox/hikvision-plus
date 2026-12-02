@@ -1,13 +1,13 @@
 /**
  * Hikvision NVR sidebar panel.
  *
- * A full-page shell around <hikvision-nvr-card>: pick an NVR, add one, or jump
+ * A full-page shell around <hikvision-plus-basic-card>: pick an NVR, add one, or jump
  * to its settings. The card itself does all the video work -- this is only the
  * page around it.
  */
 
 // Deliberately NOT importing the card: it is already loaded on every page by
-// add_extra_js_url, at a versioned URL. Importing "./hikvision-nvr-card.js"
+// add_extra_js_url, at a versioned URL. Importing "./hikvision-plus-basic-card.js"
 // here fetches a second, unversioned copy that a proxy may serve stale, and
 // whichever copy runs first wins customElements.define.
 
@@ -38,7 +38,7 @@ class HikvisionNvrPanel extends HTMLElement {
       this._build();
       this._load();
     }
-    const card = this.shadowRoot.querySelector("hikvision-nvr-card");
+    const card = this.shadowRoot.querySelector("hikvision-plus-basic-card");
     if (card) card.hass = hass;
   }
 
@@ -102,10 +102,10 @@ class HikvisionNvrPanel extends HTMLElement {
     // Deep links into the Home Assistant config UI -- the config flow dialog
     // opens on top of this page, so adding an NVR never leaves the panel.
     this.shadowRoot.getElementById("add").addEventListener("click", () =>
-      this._navigate("/config/integrations/dashboard/add?domain=hikvision_nvr")
+      this._navigate("/config/integrations/dashboard/add?domain=hikvision_plus")
     );
     this.shadowRoot.getElementById("settings").addEventListener("click", () =>
-      this._navigate("/config/integrations/integration/hikvision_nvr")
+      this._navigate("/config/integrations/integration/hikvision_plus")
     );
     this.shadowRoot.getElementById("picker").addEventListener("change", (event) => {
       this._device = event.target.value;
@@ -121,7 +121,7 @@ class HikvisionNvrPanel extends HTMLElement {
   async _load() {
     const body = this.shadowRoot.getElementById("body");
     try {
-      const { devices } = await this._hass.callApi("GET", "hikvision_nvr/devices");
+      const { devices } = await this._hass.callApi("GET", "hikvision_plus/devices");
       this._devices = devices;
     } catch (err) {
       const detail = err?.message || err?.body?.message || err?.error || JSON.stringify(err);
@@ -141,7 +141,7 @@ class HikvisionNvrPanel extends HTMLElement {
           <button id="add2">Add your NVR</button>
         </div>`;
       body.querySelector("#add2").addEventListener("click", () =>
-        this._navigate("/config/integrations/dashboard/add?domain=hikvision_nvr")
+        this._navigate("/config/integrations/dashboard/add?domain=hikvision_plus")
       );
       return;
     }
@@ -159,10 +159,10 @@ class HikvisionNvrPanel extends HTMLElement {
   async _renderCard() {
     const body = this.shadowRoot.getElementById("body");
     body.innerHTML = "";
-    await customElements.whenDefined("hikvision-nvr-card");
-    const card = document.createElement("hikvision-nvr-card");
+    await customElements.whenDefined("hikvision-plus-basic-card");
+    const card = document.createElement("hikvision-plus-basic-card");
     card.setConfig({
-      type: "custom:hikvision-nvr-card",
+      type: "custom:hikvision-plus-basic-card",
       device: this._device,
       columns: this._narrow ? 2 : 4,
     });
@@ -173,6 +173,6 @@ class HikvisionNvrPanel extends HTMLElement {
 
 // Home Assistant re-imports the panel module every time you navigate to the
 // panel, so this runs more than once per page. Defining twice throws.
-if (!customElements.get("hikvision-nvr-panel")) {
-  customElements.define("hikvision-nvr-panel", HikvisionNvrPanel);
+if (!customElements.get("hikvision-plus-panel")) {
+  customElements.define("hikvision-plus-panel", HikvisionNvrPanel);
 }

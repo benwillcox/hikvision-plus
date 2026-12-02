@@ -20,7 +20,7 @@ from pathlib import Path
 
 import yaml
 
-COMPONENT = Path(__file__).resolve().parents[1] / "custom_components" / "hikvision_nvr"
+COMPONENT = Path(__file__).resolve().parents[1] / "custom_components" / "hikvision_plus"
 
 
 def main() -> None:

@@ -16,7 +16,7 @@ import ast
 from pathlib import Path
 from types import SimpleNamespace
 
-SOURCE = Path(__file__).resolve().parents[1] / "custom_components" / "hikvision_nvr" / "api.py"
+SOURCE = Path(__file__).resolve().parents[1] / "custom_components" / "hikvision_plus" / "api.py"
 
 
 def _function():

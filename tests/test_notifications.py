@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-COMPONENT = ROOT / "custom_components" / "hikvision_nvr"
+COMPONENT = ROOT / "custom_components" / "hikvision_plus"
 
 
 def _load(name: str):

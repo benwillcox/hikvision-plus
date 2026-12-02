@@ -47,5 +47,5 @@ jobs:
       - run: python tests/test_status.py
       - run: python tests/test_prune.py
       - run: python tests/test_audio.py
-      - run: node --check custom_components/hikvision_nvr/frontend/hikvision-nvr-card.js
-      - run: node --check custom_components/hikvision_nvr/frontend/hikvision-nvr-panel.js
+      - run: node --check custom_components/hikvision_plus/frontend/hikvision-plus-basic-card.js
+      - run: node --check custom_components/hikvision_plus/frontend/hikvision-plus-panel.js

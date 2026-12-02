@@ -18,6 +18,8 @@ from base64 import b64encode
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, tzinfo
+from email.message import Message
+from email.parser import BytesHeaderParser
 from typing import Any
 from urllib.parse import quote
 from xml.etree import ElementTree as ET
@@ -176,10 +178,64 @@ class Event:
     # fault arrives eight times in four seconds with the count climbing; the
     # events are repeats of one condition, not eight faults.
     post_count: int | None = None
+    detection_target: str | None = None
+    timestamp_valid: bool = True
+    picture_count: int = 0
+    picture: bytes | None = None
 
     @property
     def active(self) -> bool:
         return self.state == "active"
+
+
+async def _camera_alert_parts(response) -> AsyncIterator[tuple[str, bytes]]:
+    """Read length-delimited parts, including Hikvision's missing MIME separator."""
+    content_type = Message()
+    content_type["content-type"] = response.headers.get("Content-Type", "")
+    boundary = content_type.get_param("boundary")
+    if not boundary or not boundary.isascii() or "\r" in boundary or "\n" in boundary:
+        raise HikvisionError("Camera alert stream has no valid multipart boundary")
+    marker = b"--" + boundary.encode("ascii")
+    buffer = bytearray()
+    part_type = None
+    length = 0
+    async for chunk in response.content.iter_chunked(4096):
+        buffer.extend(chunk)
+        while True:
+            if part_type is None:
+                while buffer.startswith(b"\r\n"):
+                    del buffer[:2]
+                if len(buffer) < len(marker) + 2:
+                    break
+                if not buffer.startswith(marker):
+                    raise HikvisionError("Invalid camera alert boundary")
+                if buffer[len(marker):len(marker) + 2] == b"--":
+                    return
+                if buffer[len(marker):len(marker) + 2] != b"\r\n":
+                    raise HikvisionError("Invalid camera alert boundary ending")
+                end = buffer.find(b"\r\n\r\n")
+                if end < 0:
+                    if len(buffer) > 8192:
+                        raise HikvisionError("Camera alert headers exceed size limit")
+                    break
+                headers = BytesHeaderParser().parsebytes(bytes(buffer[len(marker) + 2:end]))
+                raw_length = headers.get("Content-Length", "")
+                if not raw_length.isdigit():
+                    raise HikvisionError("Camera alert part has no valid Content-Length")
+                length = int(raw_length)
+                part_type = headers.get_content_type().lower()
+                limit = 8 * 1024 * 1024 if part_type == "image/jpeg" else 65536
+                if length > limit:
+                    raise HikvisionError("Camera alert part exceeds size limit")
+                del buffer[:end + 4]
+            if len(buffer) < length:
+                break
+            data = bytes(buffer[:length])
+            del buffer[:length]
+            yield part_type, data
+            part_type = None
+    if buffer or part_type is not None:
+        raise HikvisionError("Camera alert stream ended mid-part")
 
 
 # Preset numbers Hikvision PTZ cameras treat as commands, not positions
@@ -835,23 +891,79 @@ class HikvisionISAPI:
             "GET", "/ISAPI/Event/notification/alertStream", stream=True
         )
         buffer = bytearray()
+        opening = b"<EventNotificationAlert"
+        closing = b"</EventNotificationAlert>"
         try:
             async for chunk in response.content.iter_chunked(4096):
                 buffer += chunk
-                # Each part ends with the closing tag; parse greedily.
-                while b"</EventNotificationAlert>" in buffer:
-                    body, _, buffer_rest = buffer.partition(
-                        b"</EventNotificationAlert>"
-                    )
-                    buffer = bytearray(buffer_rest)
-                    start = body.find(b"<EventNotificationAlert")
+                while True:
+                    start = buffer.find(opening)
                     if start < 0:
-                        continue
-                    payload = body[start:] + b"</EventNotificationAlert>"
+                        buffer = buffer[-(len(opening) - 1):]
+                        break
+                    del buffer[:start]
+                    end = buffer.find(closing)
+                    if end < 0:
+                        if len(buffer) > 65536:
+                            raise HikvisionError("Event notification XML exceeds 65536 bytes")
+                        break
+                    end += len(closing)
+                    payload = bytes(buffer[:end])
+                    del buffer[:end]
                     if (event := self._parse_event(payload)) is not None:
                         yield event
-                if len(buffer) > 65536:  # runaway guard against a garbage stream
-                    buffer = bytearray()
+        finally:
+            response.release()
+
+    async def async_listen_camera_events(self) -> AsyncIterator[Event]:
+        """Associate a camera alert with its immediately following JPEG part."""
+        response = await self.request(
+            "GET", "/ISAPI/Event/notification/alertStream", stream=True
+        )
+        pending = None
+        try:
+            parts = _camera_alert_parts(response)
+            while True:
+                try:
+                    content_type, data = (
+                        await asyncio.wait_for(anext(parts), 10)
+                        if pending
+                        else await anext(parts)
+                    )
+                except TimeoutError as err:
+                    yield pending
+                    pending = None
+                    raise HikvisionError("Camera event picture did not arrive") from err
+                except StopAsyncIteration:
+                    break
+                if pending and content_type != "image/jpeg":
+                    yield pending
+                    pending = None
+                if content_type not in ("application/xml", "text/xml", "image/jpeg"):
+                    continue
+                if content_type == "image/jpeg":
+                    if pending:
+                        if data.startswith(b"\xff\xd8\xff") and b"\xff\xd9" in data:
+                            pending.picture = bytes(data)
+                        else:
+                            _LOGGER.warning("Camera sent an invalid detection JPEG")
+                        yield pending
+                        pending = None
+                elif (event := self._parse_event(bytes(data))) is not None:
+                    if event.active and event.detection_target and event.picture_count:
+                        pending = event
+                    else:
+                        yield event
+            if pending:
+                yield pending
+        except (ValueError, AssertionError) as err:
+            if pending:
+                yield pending
+            raise HikvisionError(f"Invalid camera alert stream: {err}") from err
+        except (aiohttp.ClientError, OSError, TimeoutError, HikvisionError):
+            if pending:
+                yield pending
+            raise
         finally:
             response.release()
 
@@ -863,10 +975,13 @@ class HikvisionISAPI:
         channel_raw = _text(root, "channelID") or _text(root, "dynChannelID")
         try:
             timestamp = _parse_time(_text(root, "dateTime"), self.local_tz)
+            timestamp_valid = True
         except ValueError:
             timestamp = datetime.now(UTC)
+            timestamp_valid = False
         disk = _text(root, "diskNo")
         count = _text(root, "activePostCount")
+        pictures = _text(root, ".//detectionPicturesNumber")
         return Event(
             type=_text(root, "eventType", "unknown"),
             state=_text(root, "eventState", "active"),
@@ -875,6 +990,9 @@ class HikvisionISAPI:
             timestamp=timestamp,
             disk=int(disk) if disk.isdigit() else None,
             post_count=int(count) if count.isdigit() else None,
+            detection_target=_text(root, ".//detectionTarget") or None,
+            timestamp_valid=timestamp_valid,
+            picture_count=int(pictures) if pictures.isdigit() else 0,
         )
 
     # ------------------------------------------------------------------ PTZ

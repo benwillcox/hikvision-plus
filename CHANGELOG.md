@@ -5,6 +5,13 @@ features, the patch version for fixes. `manifest.json` carries the version HACS
 installs, and the frontend cache-busts on it — so an upgrade always ships a
 matching card.
 
+## Hikvision Plus
+
+- Renamed the integration domain to `hikvision_plus` and the built-in card to
+  `hikvision-plus-basic-card`. Existing entries and stored data are not migrated
+  automatically.
+- Added direct camera detections and previews, including saved detection photos.
+
 ## 1.2.0
 
 - **Replays have sound.** Cameras that record G.711, AAC or PCM audio now play

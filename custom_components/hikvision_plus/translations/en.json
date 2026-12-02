@@ -30,24 +30,33 @@
   "options": {
     "step": {
       "init": {
-        "title": "Hikvision NVR options",
+        "title": "Hikvision Plus options",
         "data": {
           "channels": "Channels to expose",
           "stream": "Live view stream",
           "snapshot_stream": "Snapshot stream",
           "events": "Events to expose",
-          "timezone": "Recorder time zone"
+          "timezone": "Recorder time zone",
+          "direct_camera_detections": "Read detections directly from cameras",
+          "direct_camera_previews": "Read previews directly from cameras",
+          "camera_username": "Camera username",
+          "camera_password": "Camera password"
         },
         "data_description": {
           "stream": "Main stream is full resolution. Sub stream is much lighter and starts faster.",
           "snapshot_stream": "Sub stream keeps thumbnails cheap on large systems.",
           "events": "Only these become binary sensors. Nothing is chosen by default: each one keeps a connection to the recorder open. Playback, the timeline and its person / vehicle markers do not need any.",
-          "timezone": "Leave empty if the recorder's clock is set to the same time zone as Home Assistant. Otherwise its IANA name, for example Europe/London."
+          "timezone": "Leave empty if the recorder's clock is set to the same time zone as Home Assistant. Otherwise its IANA name, for example Europe/London.",
+          "direct_camera_detections": "Use direct camera alerts for all channels instead of NVR search. Alerts are kept for 30 days; missed alerts cannot be recovered.",
+          "direct_camera_previews": "Request 640 x 360 previews from all cameras. Use the NVR snapshot if a camera is unavailable.",
+          "camera_username": "A shared account for the cameras, reachable from Home Assistant on HTTP port 80.",
+          "camera_password": "Leave blank to keep the previously saved camera password."
         }
       }
     },
     "error": {
-      "bad_timezone": "Not a time zone name Home Assistant knows."
+      "bad_timezone": "Not a time zone name Home Assistant knows.",
+      "camera_credentials_required": "Enter a camera username and password."
     }
   },
   "services": {
@@ -323,7 +332,7 @@
   "issues": {
     "notifications_disabled": {
       "title": "Detections are recorded but not reported",
-      "description": "{count} detection triggers on this NVR ({triggers}) are set to record only, with no Notify Surveillance Center linkage. The NVR will save motion clips but never tell Home Assistant, so those binary sensors stay off.\n\nRun the **Hikvision NVR: Enable event notifications** action to add the linkage. It keeps every existing action and only adds the notification."
+      "description": "{count} detection triggers on this NVR ({triggers}) are set to record only, with no Notify Surveillance Center linkage. The NVR will save motion clips but never tell Home Assistant, so those binary sensors stay off.\n\nRun the **Hikvision Plus: Enable event notifications** action to add the linkage. It keeps every existing action and only adds the notification."
     }
   },
   "selector": {

@@ -95,6 +95,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: HikvisionConfigEntry) ->
     coordinator = HikvisionCoordinator(hass, entry, api)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
+    await coordinator.camera_detections.async_start()
     # The NVR's event stream is one long-lived connection per client. Only
     # open it when someone has chosen events to watch.
     if _events_wanted(entry):

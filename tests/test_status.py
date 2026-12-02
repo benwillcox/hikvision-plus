@@ -12,7 +12,9 @@ import asyncio
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components" / "hikvision_nvr"))
+sys.path.insert(
+    0, str(Path(__file__).resolve().parents[1] / "custom_components" / "hikvision_plus")
+)
 
 import isapi  # noqa: E402
 from defusedxml import ElementTree as DET  # noqa: E402

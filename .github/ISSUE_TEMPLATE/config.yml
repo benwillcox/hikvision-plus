@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: REST API reference
-    url: https://github.com/deekay2153/ultimate-hikvision-nvr/blob/main/docs/API.md
+    url: https://github.com/benwillcox/hikvision-plus/blob/main/docs/API.md
     about: Every endpoint, with request and response examples.
   - name: Architecture and troubleshooting
-    url: https://github.com/deekay2153/ultimate-hikvision-nvr/blob/main/docs/ARCHITECTURE.md
+    url: https://github.com/benwillcox/hikvision-plus/blob/main/docs/ARCHITECTURE.md
     about: How it works, verified device behaviour, and a symptom-to-fix table.

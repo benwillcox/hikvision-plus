@@ -21,8 +21,8 @@ HERE = Path(__file__).parent
 # "brand" directory (loader.Integration.has_branding), so this is the functional
 # location, not a copy: components/brands falls back through icon.png for every
 # other size and for the dark variants.
-BRAND = HERE.parent / "custom_components" / "hikvision_nvr" / "brand"
-PANEL = HERE.parent / "custom_components" / "hikvision_nvr" / "frontend"
+BRAND = HERE.parent / "custom_components" / "hikvision_plus" / "brand"
+PANEL = HERE.parent / "custom_components" / "hikvision_plus" / "frontend"
 SUPERSAMPLE = 4  # draw big, shrink down: cheap anti-aliasing
 
 NAVY = (22, 32, 43, 255)

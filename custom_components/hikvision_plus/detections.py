@@ -6,12 +6,12 @@ them to the card. Read-only towards the NVR: searches and picture fetches.
 
 Index: asking the NVR for a whole day of detections is slow (up to half a
 minute on a busy camera), so the answers are kept here, one list per camera
-per day, in memory and under <media>/hikvision_nvr/index. A request only asks
+per day, in memory and under <media>/hikvision_plus/index. A request only asks
 the NVR for the minutes since the list was last brought up to date. A finished
 day is never searched again.
 
 Thumbnails: the NVR's stills are full size and slow to hand out, so a small
-copy of each is kept under <media>/hikvision_nvr/thumbs and served from there.
+copy of each is kept under <media>/hikvision_plus/thumbs and served from there.
 
 A background pass every few minutes brings today's lists up to date and makes
 the missing thumbnails, so both are ready when someone opens History.
@@ -376,6 +376,8 @@ def async_start_prefetch(hass) -> None:
             today = dt_util.now().date()
             days = (today, today - timedelta(days=1))
             for coordinator in async_coordinators(hass).values():
+                if coordinator.camera_detections.direct_detections:
+                    continue
                 have = await hass.async_add_executor_job(
                     _list_names, _thumb_dir(hass, coordinator)
                 )
@@ -451,23 +453,35 @@ def async_start_prefetch(hass) -> None:
 
 
 class DetectionsView(_BaseView):
-    """GET /api/hikvision_nvr/{device_id}/{channel}/detections (start, end).
+    """GET /api/hikvision_plus/{device_id}/{channel}/detections (start, end).
 
     The first request starts the background pass that keeps today's lists and
     thumbnails ready, so installs that never use detections never search.
     """
 
-    url = "/api/hikvision_nvr/{device_id}/{channel}/detections"
-    name = "api:hikvision_nvr:detections"
+    url = "/api/hikvision_plus/{device_id}/{channel}/detections"
+    name = "api:hikvision_plus:detections"
 
     @_handle_errors
     async def get(self, request, device_id, channel):
         hass = request.app["hass"]
-        async_start_prefetch(hass)
         coordinator = _get_coordinator(hass, device_id)
         chan = _get_channel(coordinator, channel)
         start, end = _time_range(request)
         truncated = False
+        camera = coordinator.camera_detections
+        if camera.direct_detections:
+            return self.json(
+                {
+                    "channel": chan.id,
+                    "start": start.isoformat(),
+                    "end": end.isoformat(),
+                    "truncated": False,
+                    "supported": camera.supports(chan.id),
+                    "detections": camera.between(chan.id, start, end),
+                }
+            )
+        async_start_prefetch(hass)
         if _unsupported(hass, coordinator):
             return self.json(
                 {
@@ -480,17 +494,20 @@ class DetectionsView(_BaseView):
                 }
             )
         try:
-            day = dt_util.as_local(start).date()
-            day_start, day_end = _day_bounds(day)
-            if dt_util.as_utc(end) <= day_end:
-                # Within one local day: answer from the kept list.
-                low = dt_util.as_utc(start).replace(microsecond=0).isoformat()
-                high = dt_util.as_utc(end).replace(microsecond=0).isoformat()
-                items = await _day_detections(hass, coordinator, chan.id, day)
-                found = [i for i in items if low <= i["time"] <= high]
+            if _unsupported(hass, coordinator):
+                found = []
             else:
-                found, truncated = await _search(coordinator, chan.id, start, end)
-            _mark(hass, coordinator, True)
+                day = dt_util.as_local(start).date()
+                day_start, day_end = _day_bounds(day)
+                if dt_util.as_utc(end) <= day_end:
+                    # Within one local day: answer from the kept list.
+                    low = dt_util.as_utc(start).replace(microsecond=0).isoformat()
+                    high = dt_util.as_utc(end).replace(microsecond=0).isoformat()
+                    items = await _day_detections(hass, coordinator, chan.id, day)
+                    found = [i for i in items if low <= i["time"] <= high]
+                else:
+                    found, truncated = await _search(coordinator, chan.id, start, end)
+                _mark(hass, coordinator, True)
         except DetectionsUnsupported:
             _mark(hass, coordinator, False)
             return self.json(
@@ -526,23 +543,28 @@ class DetectionPictureView(_BaseView):
     """
 
     url = (
-        "/api/hikvision_nvr/{device_id}/{channel}"
+        "/api/hikvision_plus/{device_id}/{channel}"
         "/detection_picture/{track}/{name}/{size}.jpg"
     )
-    name = "api:hikvision_nvr:detection_picture"
+    name = "api:hikvision_plus:detection_picture"
 
     @_handle_errors
     async def get(self, request, device_id, channel, track, name, size):
         coordinator = _get_coordinator(request.app["hass"], device_id)
-        _get_channel(coordinator, channel)
+        chan = _get_channel(coordinator, channel)
         if not _valid_ref(track, name, size):
             raise web.HTTPBadRequest(reason="bad picture reference")
-        path = f"/picture/Streaming/tracks/{track}/?name={name}&size={size}"
-        try:
-            data = await coordinator.api.get_bytes(path)
-        except Exception as err:
-            _LOGGER.warning("Detection picture failed (%s): %r", track, err)
-            raise
+        if track == "0" and size == "0":
+            data = await coordinator.camera_detections.async_picture(chan.id, name)
+            if data is None:
+                raise web.HTTPNotFound(reason="camera detection picture not found")
+        else:
+            path = f"/picture/Streaming/tracks/{track}/?name={name}&size={size}"
+            try:
+                data = await coordinator.api.get_bytes(path)
+            except Exception as err:
+                _LOGGER.warning("Detection picture failed (%s): %r", track, err)
+                raise
         return web.Response(
             body=data,
             content_type="image/jpeg",
@@ -558,20 +580,29 @@ class DetectionThumbView(_BaseView):
     """
 
     url = (
-        "/api/hikvision_nvr/{device_id}/{channel}"
+        "/api/hikvision_plus/{device_id}/{channel}"
         "/detection_thumb/{track}/{name}/{size}.jpg"
     )
-    name = "api:hikvision_nvr:detection_thumb"
+    name = "api:hikvision_plus:detection_thumb"
 
     @_handle_errors
     async def get(self, request, device_id, channel, track, name, size):
         hass = request.app["hass"]
         coordinator = _get_coordinator(hass, device_id)
-        _get_channel(coordinator, channel)
+        chan = _get_channel(coordinator, channel)
         if not _valid_ref(track, name, size):
             raise web.HTTPBadRequest(reason="bad picture reference")
         try:
-            data = await _thumb(hass, coordinator, track, name, size)
+            if track == "0" and size == "0":
+                picture = await coordinator.camera_detections.async_picture(chan.id, name)
+                if picture is None:
+                    raise web.HTTPNotFound(reason="camera detection picture not found")
+                target = _thumb_path(hass, coordinator, track, name)
+                data = await hass.async_add_executor_job(_read_if_present, target)
+                if data is None:
+                    data = await hass.async_add_executor_job(_make_thumb, picture, target)
+            else:
+                data = await _thumb(hass, coordinator, track, name, size)
         except Exception as err:
             _LOGGER.warning("Detection thumbnail failed (%s): %r", track, err)
             raise

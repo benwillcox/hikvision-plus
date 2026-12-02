@@ -38,7 +38,7 @@ async def async_get_media_source(hass: HomeAssistant) -> MediaSource:
 class HikvisionMediaSource(MediaSource):
     """Recordings, browsable."""
 
-    name = "Hikvision NVR"
+    name = "Hikvision Plus"
 
     def __init__(self, hass: HomeAssistant) -> None:
         super().__init__(DOMAIN)
@@ -136,7 +136,7 @@ class HikvisionMediaSource(MediaSource):
                     f"{coordinator.slug}/{channel.id}",
                     channel.name,
                     thumbnail=(
-                        f"/api/hikvision_nvr/{coordinator.slug}/{channel.id}/snapshot"
+                        f"/api/hikvision_plus/{coordinator.slug}/{channel.id}/snapshot"
                     ),
                 )
                 for channel in coordinator.api.channels

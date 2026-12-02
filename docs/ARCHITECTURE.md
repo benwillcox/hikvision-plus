@@ -12,7 +12,7 @@ inside Home Assistant, so it gets entities, the media browser and the auth
 system for free) plus a **custom Lovelace card**.
 
 ```
-custom_components/hikvision_nvr/
+custom_components/hikvision_plus/
   isapi.py          ISAPI client. Pure aiohttp; no Home Assistant imports.
   coordinator.py    Polling + the push event listener.
   config_flow.py    UI setup, reauth, reconfigure, options.
@@ -227,12 +227,12 @@ does not get 160 dead entities.
 send `inactive`.
 
 ### The card
-The card ships inside the integration, is served from `/hikvision_nvr_frontend`
+The card ships inside the integration, is served from `/hikvision_plus_frontend`
 and is added to the dashboard resources on start (and its URL brought up to the
 installed version), so there is nothing to register by hand. The fork dropped
 1.0.0's `add_extra_js_url` injection -- it ran before Firefox's custom element
 support was ready and the card never registered -- and the **Cameras** sidebar
-panel; `hikvision-nvr-panel.js` is still shipped but not registered.
+panel; `hikvision-plus-panel.js` is still shipped but not registered.
 
 The card uses Home Assistant's own `<ha-hls-player>` — obtained by forcing the frontend's
 camera chunk to load — so there is no bundled `hls.js` and no build step. Falls
@@ -301,7 +301,7 @@ Assistant changed".
 ```yaml
 logger:
   logs:
-    custom_components.hikvision_nvr: debug
+    custom_components.hikvision_plus: debug
 ```
 
 ### Troubleshooting
@@ -314,9 +314,9 @@ logger:
 | One disk full, the other idle | A disk is set to `Redund` while no channel has redundant recording enabled, so it stores nothing | Set every disk to `RW` (*Storage → Storage Device → Edit*), or enable redundant recording if that is what you want. |
 | Live view black in desktop Chrome | H.265 sub-stream | Switch the channel to H.264, or put go2rtc in front. |
 | Live view fine, playback black | Recording codec is H.265 | Same fix, or use `export_recording`. |
-| Motion sensors never fire | The trigger is linked to `record` but not `center` | Run `hikvision_nvr.enable_notifications`. Recording is untouched; it only adds the notification. Confirm with `GET /ISAPI/Event/triggers`. |
+| Motion sensors never fire | The trigger is linked to `record` but not `center` | Run `hikvision_plus.enable_notifications`. Recording is untouched; it only adds the notification. Confirm with `GET /ISAPI/Event/triggers`. |
 | Card shows in a browser but not the mobile app | The app cached `index.html`, which is where `add_extra_js_url` injects the script | Fixed by also registering a Lovelace resource, delivered over the websocket. Failing that, Companion App → Debugging → Reset frontend cache. |
-| No icon on the integration page | `custom_components/hikvision_nvr/brand/icon.png` is missing | Home Assistant serves brand images from an integration that has a `brand` directory (`Integration.has_branding`), via `/api/brands/integration/<domain>/icon.png`. Run `python brand/render.py` and restart. No PR to home-assistant/brands is needed. |
+| No icon on the integration page | `custom_components/hikvision_plus/brand/icon.png` is missing | Home Assistant serves brand images from an integration that has a `brand` directory (`Integration.has_branding`), via `/api/brands/integration/<domain>/icon.png`. Run `python brand/render.py` and restart. No PR to home-assistant/brands is needed. |
 | Timeline empty for a day | Nothing recorded, or the day predates the disk overwrite window | Cross-check with `search_recordings`. |
 | Playback stalls after ~6 h range | Deliberate server-side cap | Request a shorter range. |
 | Snapshots stop, live still works | Sub-stream disabled on that channel | Set the snapshot stream to main in Options. |

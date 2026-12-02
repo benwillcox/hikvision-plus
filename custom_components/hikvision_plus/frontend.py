@@ -38,8 +38,8 @@ async def _async_asset_urls(hass: HomeAssistant) -> tuple[str, str]:
     integration = await async_get_integration(hass, DOMAIN)
     version = str(integration.version or "dev")
     return (
-        f"{URL_BASE}/hikvision-nvr-card.js?v={version}",
-        f"{URL_BASE}/hikvision-nvr-panel.js?v={version}",
+        f"{URL_BASE}/hikvision-plus-basic-card.js?v={version}",
+        f"{URL_BASE}/hikvision-plus-panel.js?v={version}",
     )
 
 

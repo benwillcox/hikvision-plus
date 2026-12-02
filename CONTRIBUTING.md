@@ -2,7 +2,7 @@
 
 ## The one structural rule
 
-`custom_components/hikvision_nvr/isapi.py` **must not import Home Assistant.**
+`custom_components/hikvision_plus/isapi.py` **must not import Home Assistant.**
 It is a plain aiohttp ISAPI client, which is why it can be run and debugged
 against a real NVR with no Home Assistant anywhere near it. Anything
 device-specific belongs there; anything Home Assistant-specific belongs in the
@@ -17,7 +17,7 @@ python -m compileall -q custom_components tests
 python tests/test_services.py
 python tests/test_translations.py
 python tests/test_notifications.py
-node --check custom_components/hikvision_nvr/frontend/hikvision-nvr-card.js
+node --check custom_components/hikvision_plus/frontend/hikvision-plus-basic-card.js
 ```
 
 CI runs exactly these, plus `hassfest` and the HACS validator.

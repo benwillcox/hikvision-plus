@@ -15,7 +15,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components" / "hikvision_nvr"))
+sys.path.insert(
+    0, str(Path(__file__).resolve().parents[1] / "custom_components" / "hikvision_plus")
+)
 
 import isapi  # noqa: E402
 

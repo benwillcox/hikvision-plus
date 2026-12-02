@@ -5,22 +5,22 @@
  * played by Home Assistant's own <ha-hls-player>, which already ships hls.js
  * and handles browsers without native HLS.
  *
- * type: custom:hikvision-nvr-card
+ * type: custom:hikvision-plus-basic-card
  */
 
-// Read from our own URL (…/hikvision-nvr-card.js?v=1.2.3) rather than a second
+// Read from our own URL (…/hikvision-plus-basic-card.js?v=1.2.3) rather than a second
 // hand-maintained constant. A version banner that disagrees with the installed
 // integration is worse than none -- it sends you debugging the wrong build.
 const CARD_VERSION =
   new URL(import.meta.url).searchParams.get("v") || "dev";
 
 console.info(
-  `%c HIKVISION-NVR-CARD %c ${CARD_VERSION} `,
+  `%c HIKVISION-PLUS-BASIC-CARD %c ${CARD_VERSION} `,
   "color:#fff;background:#03a9f4;font-weight:700",
   "color:#03a9f4;background:#fff"
 );
 
-const API = "hikvision_nvr";
+const API = "hikvision_plus";
 const SNAPSHOT_INTERVAL = 10000;
 
 // How much video a click on the timeline fetches, and therefore how much the
@@ -179,11 +179,11 @@ const STYLE = `
 
 class HikvisionNvrCard extends HTMLElement {
   static getConfigElement() {
-    return document.createElement("hikvision-nvr-card-editor");
+    return document.createElement("hikvision-plus-basic-card-editor");
   }
 
   static getStubConfig() {
-    return { type: "custom:hikvision-nvr-card", columns: 3 };
+    return { type: "custom:hikvision-plus-basic-card", columns: 3 };
   }
 
   constructor() {
@@ -917,7 +917,7 @@ class HikvisionNvrCardEditor extends HTMLElement {
 
   async _load() {
     try {
-      const { devices } = await this._hass.callApi("GET", "hikvision_nvr/devices");
+      const { devices } = await this._hass.callApi("GET", "hikvision_plus/devices");
       this._devices = devices;
     } catch (err) {
       this._error = errText(err);
@@ -1015,7 +1015,7 @@ class HikvisionNvrCardEditor extends HTMLElement {
         this._config = config;
         this.dispatchEvent(
           new CustomEvent("config-changed", {
-            detail: { config: { type: "custom:hikvision-nvr-card", ...config } },
+            detail: { config: { type: "custom:hikvision-plus-basic-card", ...config } },
             bubbles: true,
             composed: true,
           })
@@ -1053,20 +1053,17 @@ class HikvisionNvrCardEditor extends HTMLElement {
 
 // The panel imports this module under a different URL than the global
 // add_extra_js_url load, so it can execute twice. Defining twice throws.
-if (!customElements.get("hikvision-nvr-card")) {
-  customElements.define("hikvision-nvr-card", HikvisionNvrCard);
-  customElements.define("hikvision-nvr-card-editor", HikvisionNvrCardEditor);
-  // Alias: `type: custom:hikvision-card` resolves to the same card, so the
-  // shorter name people reach for first does not fail.
-  customElements.define("hikvision-card", class extends HikvisionNvrCard {});
+if (!customElements.get("hikvision-plus-basic-card")) {
+  customElements.define("hikvision-plus-basic-card", HikvisionNvrCard);
+  customElements.define("hikvision-plus-basic-card-editor", HikvisionNvrCardEditor);
 }
 
 window.customCards = window.customCards || [];
-if (!window.customCards.some((c) => c.type === "hikvision-nvr-card"))
+if (!window.customCards.some((c) => c.type === "hikvision-plus-basic-card"))
   window.customCards.push({
-  type: "hikvision-nvr-card",
-  name: "Hikvision",
+  type: "hikvision-plus-basic-card",
+  name: "Hikvision Plus Basic",
   description: "Live view and history playback for a Hikvision NVR",
   preview: true,
-  documentationURL: "https://github.com/deekay2153/ultimate-hikvision-nvr",
+  documentationURL: "https://github.com/benwillcox/hikvision-plus",
 });

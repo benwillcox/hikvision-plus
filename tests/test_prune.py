@@ -19,7 +19,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 SOURCE = (
-    Path(__file__).resolve().parents[1] / "custom_components" / "hikvision_nvr" / "detections.py"
+    Path(__file__).resolve().parents[1] / "custom_components" / "hikvision_plus" / "detections.py"
 )
 TODAY = date(2026, 11, 25)
 

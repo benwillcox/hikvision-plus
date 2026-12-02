@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-DOMAIN = "hikvision_nvr"
+DOMAIN = "hikvision_plus"
 
 CONF_USE_SSL = "use_ssl"
 CONF_VERIFY_SSL = "verify_ssl"
@@ -14,6 +14,10 @@ CONF_SNAPSHOT_STREAM = "snapshot_stream"
 CONF_CHANNELS = "channels"
 CONF_EVENTS = "events"
 CONF_TIMEZONE = "timezone"
+CONF_DIRECT_CAMERA_DETECTIONS = "direct_camera_detections"
+CONF_DIRECT_CAMERA_PREVIEWS = "direct_camera_previews"
+CONF_CAMERA_USERNAME = "camera_username"
+CONF_CAMERA_PASSWORD = "camera_password"
 
 DEFAULT_PORT = 80
 DEFAULT_SSL_PORT = 443

@@ -2,7 +2,7 @@
 
 **You probably do not need this.** Home Assistant serves brand images directly
 from an integration that ships a `brand` directory, so the icon in
-`custom_components/hikvision_nvr/brand/` already appears on the integration
+`custom_components/hikvision_plus/brand/` already appears on the integration
 page — see `homeassistant/components/brands/__init__.py`,
 `_serve_from_custom_integration`.
 
@@ -24,22 +24,22 @@ images and can answer questions about them. The files are ready below.
 
 ## Submitting
 
-The assets in `custom_integrations/hikvision_nvr/` already match the required
+The assets in `custom_integrations/hikvision_plus/` already match the required
 sizes (`icon.png` 256×256, `icon@2x.png` 512×512, `logo.png`, `logo@2x.png`,
 transparent PNG).
 
 ```bash
 gh repo fork home-assistant/brands --clone --remote
 cd brands
-git checkout -b hikvision_nvr
-mkdir -p custom_integrations/hikvision_nvr
-cp /path/to/this/repo/brand/home-assistant-brands/custom_integrations/hikvision_nvr/*.png \
-   custom_integrations/hikvision_nvr/
+git checkout -b hikvision_plus
+mkdir -p custom_integrations/hikvision_plus
+cp /path/to/this/repo/brand/home-assistant-brands/custom_integrations/hikvision_plus/*.png \
+   custom_integrations/hikvision_plus/
 python3 -m pip install -r requirements.txt   # the repo ships an image checker
 python3 -m script.validate                   # confirm sizes and transparency
-git add custom_integrations/hikvision_nvr
+git add custom_integrations/hikvision_plus
 git commit -m "Add Hikvision NVR custom integration brand"
-git push -u origin hikvision_nvr
+git push -u origin hikvision_plus
 gh pr create --fill
 ```
 

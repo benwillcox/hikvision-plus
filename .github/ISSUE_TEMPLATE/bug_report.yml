@@ -52,7 +52,7 @@ body:
     attributes:
       label: Logs
       description: |
-        Set `custom_components.hikvision_nvr: debug` under `logger:` in
+        Set `custom_components.hikvision_plus: debug` under `logger:` in
         configuration.yaml, reproduce, then paste the relevant lines.
         **Remove your IP addresses, serial numbers and tokens first.**
       render: text

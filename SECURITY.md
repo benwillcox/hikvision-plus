@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Report privately through
-[GitHub security advisories](https://github.com/deekay2153/ultimate-hikvision-nvr/security/advisories/new).
+[GitHub security advisories](https://github.com/benwillcox/hikvision-plus/security/advisories/new).
 Please do not open a public issue for anything exploitable.
 
 ## What this integration handles
@@ -12,7 +12,7 @@ Please do not open a public issue for anything exploitable.
   place every other integration keeps them. They are sent to the device over
   Digest (or Basic, if that is all the firmware accepts) — so put the NVR on a
   trusted network, or enable HTTPS on it and tick **Use SSL** during setup.
-- **Home Assistant tokens.** The REST API under `/api/hikvision_nvr/…` uses
+- **Home Assistant tokens.** The REST API under `/api/hikvision_plus/…` uses
   ordinary Home Assistant authentication. Endpoints that a `<video>` or `<img>`
   tag has to reach are given short-lived signed URLs instead, because browsers
   cannot attach an `Authorization` header to those.

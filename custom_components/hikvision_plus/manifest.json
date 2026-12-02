@@ -1,12 +1,12 @@
 {
-  "domain": "hikvision_nvr",
-  "name": "Hikvision NVR",
+  "domain": "hikvision_plus",
+  "name": "Hikvision Plus",
   "after_dependencies": [
     "media_source",
     "lovelace"
   ],
   "codeowners": [
-    "@deekay2153"
+    "@benwillcox"
   ],
   "config_flow": true,
   "dependencies": [
@@ -15,12 +15,12 @@
     "stream",
     "ffmpeg"
   ],
-  "documentation": "https://github.com/deekay2153/ultimate-hikvision-nvr",
+  "documentation": "https://github.com/benwillcox/hikvision-plus",
   "integration_type": "hub",
   "iot_class": "local_push",
-  "issue_tracker": "https://github.com/deekay2153/ultimate-hikvision-nvr/issues",
+  "issue_tracker": "https://github.com/benwillcox/hikvision-plus/issues",
   "requirements": [
     "defusedxml>=0.7.1"
   ],
-  "version": "1.2.1"
+  "version": "1.0.0"
 }
