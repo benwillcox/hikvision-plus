@@ -5,14 +5,26 @@ features, the patch version for fixes. `manifest.json` carries the version HACS
 installs, and the frontend cache-busts on it — so an upgrade always ships a
 matching card.
 
-## Hikvision Plus
+## Hikvision Plus 1.0.0
 
 - Renamed the integration domain to `hikvision_plus` and the built-in card to
   `hikvision-plus-basic-card`. Existing entries and stored data are not migrated
   automatically.
-- Added direct camera detections and previews, including saved detection photos.
+- Added direct camera detections and previews, including photos when the camera
+  supplies them. A compatible NVR is still required for streams and recordings.
+- Updated playback routing and controls, camera sizing, and Home Assistant
+  theme support in the companion card.
 
-## 1.2.0
+## Upstream release history
+
+The following notes are retained from
+[Ultimate Hikvision NVR](https://github.com/deekay2153/ultimate-hikvision-nvr)
+by deekay2153, which was based on
+[hikvision-nvr-ha](https://github.com/techmarkai/hikvision-nvr-ha) by techmarkai.
+These are upstream versions, not Hikvision Plus releases. Historical domain
+names, paths and upgrade instructions below refer to those projects.
+
+### Ultimate Hikvision NVR 1.2.0
 
 - **Replays have sound.** Cameras that record G.711, AAC or PCM audio now play
   it in replays and saved clips: the sound is re-encoded to AAC while the video
@@ -24,7 +36,7 @@ matching card.
   Assistant's stream route and stay silent. The camera's main-stream audio
   setting decides (that is what the recorder stores).
 
-## 1.1.0 — fork: Ultimate Hikvision NVR
+### Ultimate Hikvision NVR 1.1.0 — fork
 
 A fork of [techmarkai/hikvision-nvr-ha](https://github.com/techmarkai/hikvision-nvr-ha)
 1.0.0, with the fixes from running it daily on a real recorder. Same domain
@@ -35,7 +47,7 @@ A fork of [techmarkai/hikvision-nvr-ha](https://github.com/techmarkai/hikvision-
   as UTC, so every recording was hours out outside UTC. Home Assistant's time
   zone is used, or set the new *Recorder time zone* option.
 - **Works on Home Assistant 2026.10+.** The original's camera entities failed
-  to load on 2026.10 (its open issue #2); the fork drops the `via_device`
+  to load on 2026.10 ([issue 2](https://github.com/techmarkai/hikvision-nvr-ha/issues/2)); the fork drops the `via_device`
   link that triggered it. Cameras are no longer grouped under the recorder.
 - **Person / vehicle detections** for the timeline: the recorder's own smart
   search, with thumbnails, kept in a small index so a day is searched once
@@ -69,7 +81,7 @@ A fork of [techmarkai/hikvision-nvr-ha](https://github.com/techmarkai/hikvision-
 - The recorder device no longer carries its MAC address, which made Home
   Assistant merge it into other Hikvision integrations' devices.
 
-## 1.0.0 — first release
+### hikvision-nvr-ha 1.0.0 — first release
 
 - **Live view** through Home Assistant's own camera element, which negotiates
   WebRTC via go2rtc: a decoding frame in about a second on the reference

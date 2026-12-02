@@ -1,18 +1,20 @@
 # Hikvision Plus
 
-**Your Hikvision recorder, properly in Home Assistant.** Live view, playback straight from the NVR's disks, every person and vehicle it spots, and a PTZ you can aim with a tap. Added from the UI, no YAML.
+**Your Hikvision recorder in Home Assistant.** Live view, playback from the
+NVR's disks, person and vehicle detections from compatible cameras or
+recorders, and PTZ controls. Added from the UI, no YAML.
 
 [![Validate](https://github.com/benwillcox/hikvision-plus/actions/workflows/validate.yml/badge.svg)](https://github.com/benwillcox/hikvision-plus/actions/workflows/validate.yml)
 [![Release](https://img.shields.io/github/v/release/benwillcox/hikvision-plus?sort=semver)](https://github.com/benwillcox/hikvision-plus/releases)
 [![HACS: custom](https://img.shields.io/badge/HACS-custom-41BDF5.svg)](https://hacs.xyz/)
 
-<p align="center"><img src="https://raw.githubusercontent.com/benwillcox/hikvision-plus-card/main/docs/wall.jpg" alt="A camera wall built with Hikvision Plus Card"><br><sub>A camera wall built with <a href="https://github.com/benwillcox/hikvision-plus-card">Hikvision Plus Card</a> (camera pictures blurred).</sub></p>
+<p align="center"><img src="https://raw.githubusercontent.com/benwillcox/hikvision-plus-card/main/docs/wall.jpg" alt="Hikvision Plus Card with simulated cameras and detections"><br><sub><a href="https://github.com/benwillcox/hikvision-plus-card">Hikvision Plus Card</a> preview using simulated cameras and detections.</sub></p>
 
 > Not affiliated with or endorsed by Hikvision. "Hikvision" is their trademark. Use at your own risk.
 
 - **Every camera as a Home Assistant camera**, with live view in the app, on the web and on a Chromecast.
 - **Playback from the NVR itself.** Scrub a day, play any moment, save a clip. No second copy of your footage.
-- **Person and vehicle detections** from a compatible recorder or directly from AcuSense cameras, with photos.
+- **Person and vehicle detections** from a compatible recorder or directly from AcuSense cameras, with photos when available.
 - **PTZ tap-to-aim** and your named presets.
 - **Recorder health:** disks, free space, uptime, and which cameras are online.
 
@@ -20,7 +22,11 @@
 > **[Hikvision Plus Card](https://github.com/benwillcox/hikvision-plus-card)**.
 > This integration is the recorder side; the card is the wall.
 
-A fork of [Ultimate Hikvision NVR](https://github.com/deekay2153/ultimate-hikvision-nvr), itself based on [techmarkai/hikvision-nvr-ha](https://github.com/techmarkai/hikvision-nvr-ha) (MIT). Hikvision Plus uses a different domain (`hikvision_plus`) and does not replace or migrate the original in place.
+A fork of [Ultimate Hikvision NVR](https://github.com/deekay2153/ultimate-hikvision-nvr)
+by deekay2153, itself based on [hikvision-nvr-ha](https://github.com/techmarkai/hikvision-nvr-ha)
+by techmarkai. See [Acknowledgements](#acknowledgements). Hikvision Plus uses a
+different domain (`hikvision_plus`) and does not replace or migrate the
+original in place.
 
 ## What you get
 
@@ -33,27 +39,73 @@ A fork of [Ultimate Hikvision NVR](https://github.com/deekay2153/ultimate-hikvis
 | **NVR health** | Uptime, CPU, memory, per-disk usage, free space and health, online channel count, plus disk / network / illegal-login / recording-failure sensors. |
 | **Camera health** | A connectivity sensor per channel, from the NVR's own per-channel probe — truer than an ICMP ping, and it works even when the cameras sit on the NVR's PoE subnet. |
 | **REST API** | `/api/hikvision_plus/…` for third-party mobile apps, using ordinary Home Assistant tokens. |
-| **Detections** | Person and vehicle detections per channel and day, with thumbnails, for timelines (`/api/hikvision_plus/{device}/{channel}/detections`). |
+| **Detections** | Person and vehicle detections per channel and day, with thumbnails when available, for timelines (`/api/hikvision_plus/{device}/{channel}/detections`). |
 | **Services** | Search recordings, export a clip to MP4, PTZ move / aim / presets, enable notifications, reboot. |
 
-## What this fork changes
+## AcuSense camera detections without an AcuSense NVR
+
+Hikvision Plus can receive person and vehicle alerts **directly from compatible
+AcuSense cameras**, even when the NVR cannot provide those classifications
+through its own smart search. The camera's alerts can appear on the timeline
+and in the detection list; a JPEG attached to an alert can be saved and shown
+alongside it.
+
+**An NVR is still required.** The integration uses it to discover channels,
+provide live streams and play recordings. Camera-only installations without an
+NVR are not supported.
+
+To use direct detections:
+
+1. Configure human and/or vehicle smart events on the cameras so that their
+   ISAPI alert streams report the classifications.
+2. Add the NVR to Hikvision Plus, then open its **Configure** options.
+3. Enable **Read detections directly from cameras** and enter a shared camera
+   username and password. This option applies to all channels and is on by
+   default.
+4. Ensure Home Assistant can reach the camera IP addresses reported by the NVR
+   on HTTP port 80. Cameras isolated on an NVR's PoE network may not be
+   directly reachable from Home Assistant.
+
+Direct detections are collected only while the integration is connected; missed
+alerts cannot be recovered. The integration keeps alerts and any attached
+photos for 30 days. Photos are available only when the camera sends a JPEG with
+the alert. Direct camera detections replace NVR smart-search results rather
+than combining with them; turn the option off to use NVR search instead.
+
+**Read previews directly from cameras** is a separate, global option, also on
+by default. It requests a 640 × 360 camera snapshot and falls back to the NVR
+snapshot if that request fails.
+
+The direct-detection approach has been tested with a DS-7616NI-I2/16P running
+V4.61.030 build 240123 and DS-2CD2386G2-ISU/SL cameras. Other models and
+firmware may report events differently and have not necessarily been tested.
+
+## What Hikvision Plus changes
+
+- Reads classified detections and optional event photos directly from cameras.
+- Adds the option to fetch widescreen camera previews directly.
+- Uses the `hikvision_plus` domain and works with the separately renamed
+  Hikvision Plus Card.
+
+## Features inherited from Ultimate Hikvision NVR
 
 | | |
 |---|---|
-| **Recordings in the right time zone** | Hikvision search and playback times are the recorder's own clock time, even with a trailing `Z`. 1.0.0 read them as UTC, so outside UTC every recording was hours out. Home Assistant's time zone is used, or set *Recorder time zone*. |
-| **Works on Home Assistant 2026.10+** | On 2026.10 the original's camera entities failed to load (its open issue #2); the fork drops the `via_device` link that triggered it, so cameras are no longer grouped under the recorder. |
-| **Person / vehicle detections** | Use compatible recorder smart search or direct camera alerts. Direct alerts and photos are stored for 30 days; missed alerts cannot be recovered. |
+| **Recordings in the right time zone** | Hikvision search and playback times are the recorder's own clock time, even with a trailing `Z`. The earlier hikvision-nvr-ha 1.0.0 read them as UTC; Home Assistant's time zone is used, or set *Recorder time zone*. |
+| **Works on Home Assistant 2026.10+** | On 2026.10 the original's camera entities failed to load ([issue 2](https://github.com/techmarkai/hikvision-nvr-ha/issues/2)); the fork drops the `via_device` link that triggered it, so cameras are no longer grouped under the recorder. |
+| **Person / vehicle detections** | Compatible recorder smart search, with a cached index and thumbnails. |
 | **PTZ tap-to-aim and presets** | `ptz_aim` points the camera at a spot in its picture or zooms in to a box; `ptz_presets` lists named presets and never offers the command numbers (94 is *Remote reboot*). |
 | **Smoother replays on iPhone / iPad** | One playback stream per viewer: a clip you leave is stopped at once instead of idling and competing with the next. |
 | **Events are opt-in** | The alert stream is one long-lived connection to the recorder; it only opens when you choose events. |
 | **No sidebar panel, no injected script** | The card is a dashboard resource. The injected copy never registered in Firefox. |
 
 
-Verified on a 10-channel Hikvision NVR with a dual-lens PTZ, H.265 main streams
-and H.264 sub streams, on Home Assistant 2026.11; the original was developed on
-a DS-7608NI-K2/8P, firmware V4.40.015. Capabilities are read from the device
-rather than assumed, so other ISAPI models work to the extent their firmware
-exposes the same surfaces. Reports from other models are welcome.
+Ultimate Hikvision NVR was tested on a 10-channel Hikvision NVR with a
+dual-lens PTZ, H.265 main streams and H.264 sub streams, on Home Assistant
+2026.11; hikvision-nvr-ha was developed on a DS-7608NI-K2/8P, firmware
+V4.40.015. Capabilities are read from the device rather than assumed, so other
+ISAPI models work to the extent their firmware exposes the same surfaces.
+Reports from other models are welcome.
 
 ## Install
 
@@ -165,6 +217,8 @@ connection to the recorder open.
 - [docs/API.md](docs/API.md) — the REST API, endpoint by endpoint, with examples.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — how it is built, verified device
   behaviour, operations and troubleshooting.
+- [CHANGELOG.md](CHANGELOG.md) — Hikvision Plus releases and preserved upstream
+  release history.
 
 ## A note on H.265
 
@@ -227,9 +281,15 @@ checks CI runs and the one structural rule (`isapi.py` never imports Home
 Assistant). Report anything exploitable through
 [SECURITY.md](SECURITY.md) rather than a public issue.
 
-This project is not affiliated with or endorsed by Hikvision. Thanks to
-[deekay2153](https://github.com/deekay2153/ultimate-hikvision-nvr) and
-[techmarkai](https://github.com/techmarkai/hikvision-nvr-ha) for their work.
+## Acknowledgements
+
+Thanks to [deekay2153](https://github.com/deekay2153/ultimate-hikvision-nvr)
+for Ultimate Hikvision NVR, which this integration builds on, and to
+[techmarkai](https://github.com/techmarkai/hikvision-nvr-ha) for the original
+Hikvision NVR integration. Their copyright and licence notices are preserved in
+[LICENSE](LICENSE).
+
+This project is not affiliated with or endorsed by Hikvision.
 
 ## Licence
 

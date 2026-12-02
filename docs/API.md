@@ -362,8 +362,9 @@ Home Assistant or the camera is disconnected cannot be recovered.
 }
 ```
 
-`supported: false` with an empty list means the recorder has no such search
-(no AcuSense, or older firmware); it is not asked again for six hours.
+When using recorder search, `supported: false` with an empty list means the
+recorder has no such search (no AcuSense, or older firmware); it is not asked
+again for six hours.
 `picture` is a reference for the two picture endpoints:
 
 - `GET …/{channel}/detection_picture/{track}/{name}/{size}.jpg` — the
