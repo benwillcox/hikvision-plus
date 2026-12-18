@@ -10,6 +10,7 @@ matching card.
 - Added per-camera alert settings in the companion card, camera-to-camera
   suppression, customizable Android notification channels and direct-camera
   person/vehicle alerts.
+- Include person or vehicle classification in camera alert announcements when available.
 - Added notification links that open the triggering camera live in the
   companion card.
 

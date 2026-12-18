@@ -292,7 +292,11 @@ class AlertManager:
             try:
                 await self.hass.services.async_call(
                     "tts", "cloud_say",
-                    {"entity_id": speaker, "message": f"{name} motion detected", "cache": True},
+                    {
+                        "entity_id": speaker,
+                        "message": f"{name} {subject.lower() if subject else 'motion'} detected",
+                        "cache": True,
+                    },
                     blocking=True,
                 )
             except HomeAssistantError:

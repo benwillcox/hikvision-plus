@@ -299,6 +299,55 @@ class AlertTests(unittest.IsolatedAsyncioTestCase):
         await self.flush()
         self.assertEqual(self.notify.await_args.args[1]["title"], "Front motion detected")
 
+    async def test_speaker_announcements_use_the_same_classification_as_titles(self):
+        self.manager.groups = [group(
+            snapshot=False, phones=["phone1"],
+            speakers=["media_player.kitchen", "media_player.hall"],
+        )]
+        for target, event_type, spoken in (
+            ("Human", "VMD", "person"),
+            ("vehicle", "VMD", "vehicle"),
+            (None, "linedetection", "motion"),
+        ):
+            with self.subTest(target=target, event_type=event_type):
+                self.manager.last_alert.clear()
+                self.hass.services.async_call.reset_mock()
+                self.event(event_type=event_type, target=target)
+                await self.flush()
+                calls = self.hass.services.async_call.await_args_list
+                self.assertEqual(len(calls), 2)
+                for call, speaker in zip(
+                    calls, ["media_player.kitchen", "media_player.hall"], strict=True
+                ):
+                    self.assertEqual(call.args[:2], ("tts", "cloud_say"))
+                    self.assertEqual(call.args[2], {
+                        "entity_id": speaker,
+                        "message": f"Front {spoken} detected",
+                        "cache": True,
+                    })
+                if target:
+                    self.assertEqual(self.notify.await_args.args[1]["title"],
+                                     f"Front {spoken} detected")
+
+    async def test_speaker_uses_matching_direct_camera_classification(self):
+        self.coordinator.camera_detections.direct_detections = True
+        self.manager.groups = []
+        direct = types.SimpleNamespace(
+            type="linedetection", active=True, detection_target="human",
+            timestamp_valid=True, timestamp=datetime.now(UTC),
+        )
+        self.manager._direct_event(1, direct)
+        self.manager.groups = [group(
+            snapshot=False, phones=["phone1"], speakers=["media_player.kitchen"],
+        )]
+        with patch.object(alerts.asyncio, "sleep", new=AsyncMock()):
+            self.event(event_type="linedetection")
+            await self.flush()
+        self.assertEqual(
+            self.hass.services.async_call.await_args.args[2]["message"],
+            "Front person detected",
+        )
+
     async def test_custom_notification_channel_and_legacy_default(self):
         self.manager.groups = [group(snapshot=False, notification_channel="Security cameras")]
         self.event()

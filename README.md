@@ -254,6 +254,8 @@ includes Person or Vehicle when the event supplies that classification, or
 when a matching direct-camera event arrives in time. When classification is
 unavailable or ambiguous, the title uses the event type instead. Leave the
 notification channel blank to retain the default `CCTV <camera name>` channel.
+Speaker announcements say person or vehicle when classified, and otherwise
+retain the generic motion announcement.
 The phone must be able to reach Home Assistant to load the image. Alert images
 are stored under the local media directory in `hikvision_plus/alerts`, served
 through authenticated media URLs, and removed after seven days by a daily
