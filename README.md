@@ -207,6 +207,62 @@ not locked out from earlier failed logins.
   Disk usage depends on the number and size of camera images.
   Direct previews request 640 × 360 JPEGs; if unavailable, the NVR snapshot is
   used and a warning is logged. Turn either setting off to use the NVR instead.
+- Configure optional phone alerts in the companion card; see below.
+
+## Camera alerts
+
+Hikvision Plus can send opt-in notifications without the dashboard being open.
+An administrator can open the **camera alert settings** cog in Hikvision Plus
+Card and configure each camera separately. The first save replaces any old
+alert groups with these camera settings. Each camera on that recorder can have
+its own:
+
+- Companion App phones and motion, line-crossing or intrusion events;
+- an Android notification channel, whose sound can be configured in Android's
+  notification settings after the channel is created by a notification;
+- snapshot, minimum time between alerts per camera (default five minutes),
+  dark-only restriction, and a camera, dashboard, or live-card tap destination;
+- optional Home Assistant Cloud TTS speakers and suppression after selected
+  cameras have alerted.
+
+The recorder must send the chosen events to Home Assistant; see
+[Motion sensors staying off](#motion-sensors-staying-off). The alert groups
+open the recorder's event stream even when no event sensors are exposed. A
+camera or recorder must support and report the chosen event type. Direct
+classified-camera detections also trigger alerts when enabled and reachable.
+Events without a camera channel are logged and skipped rather than attributed
+to the wrong camera.
+Cooldowns reset when the integration reloads or Home Assistant restarts.
+
+To open an alert in Hikvision Plus Card, choose **Hikvision Plus Card (live)**
+under **Notification tap opens** while viewing the dashboard containing the
+card. The editor saves that dashboard's path and displays the destination.
+To change it, open the editor on the desired dashboard and choose **Use this
+dashboard instead**. The card selects the triggering camera in live view. It
+must include that camera in its configured and exposed channels; otherwise it
+keeps its current selection. Existing card alerts need to be saved again to
+capture the dashboard. The camera and dashboard tap options retain their
+previous behaviour.
+
+The camera suppression window starts after a notification is accepted for
+delivery to at least one selected phone; it resets on integration reload.
+Snapshots are taken after the event, not necessarily at the event instant.
+When direct previews are enabled and available, alerts use the camera's
+640 × 360 preview; otherwise they use the recorder's substream snapshot, with
+the recorder's normal fallback if that stream fails. A notification title
+includes Person or Vehicle when the event supplies that classification, or
+when a matching direct-camera event arrives in time. When classification is
+unavailable or ambiguous, the title uses the event type instead. Leave the
+notification channel blank to retain the default `CCTV <camera name>` channel.
+The phone must be able to reach Home Assistant to load the image. Alert images
+are stored under the local media directory in `hikvision_plus/alerts`, served
+through authenticated media URLs, and removed after seven days by a daily
+cleanup. If a snapshot cannot be obtained or local media is unavailable, the
+notification is sent without an image and a warning is logged. A failed phone
+notification or announcement is logged without preventing the other recipients.
+Dark-only requires `sun.sun` and suppresses alerts while it is unavailable;
+speaker announcements require Home Assistant Cloud TTS. Mobile delivery depends
+on the Companion App and its notification settings.
 
 Nothing is ticked under **Events to expose** at first: playback, the timeline
 and its person / vehicle markers need no events, and each event sensor keeps a

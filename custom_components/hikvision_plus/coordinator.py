@@ -18,7 +18,14 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .camera_detections import CameraDetections
-from .const import DOMAIN, EVENT_AUTO_OFF, SCAN_INTERVAL, SIGNAL_EVENT, STORAGE_EVENTS
+from .const import (
+    DOMAIN,
+    EVENT_AUTO_OFF,
+    SCAN_INTERVAL,
+    SIGNAL_ALERT_EVENT,
+    SIGNAL_EVENT,
+    STORAGE_EVENTS,
+)
 from .isapi import (
     DEVICE_EVENTS,
     AuthError,
@@ -190,6 +197,7 @@ class HikvisionCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.config_entry.async_create_task(
                 self.hass, self.async_request_refresh(), eager_start=False
             )
+        async_dispatcher_send(self.hass, f"{SIGNAL_ALERT_EVENT}_{self.device_id}", event)
         for channel in self._channels_for(event):
             key = (channel, event.type)
             if event.active:

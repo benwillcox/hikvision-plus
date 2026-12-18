@@ -12,6 +12,7 @@ from typing import Any
 
 import aiohttp
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
@@ -22,6 +23,7 @@ from .const import (
     CONF_DIRECT_CAMERA_DETECTIONS,
     CONF_DIRECT_CAMERA_PREVIEWS,
     DOMAIN,
+    SIGNAL_DIRECT_ALERT_EVENT,
 )
 from .isapi import AuthError, Event, HikvisionError, HikvisionISAPI
 
@@ -205,6 +207,12 @@ class CameraDetections:
             try:
                 async for event in camera.async_listen_camera_events():
                     backoff = 5
+                    async_dispatcher_send(
+                        self._hass,
+                        f"{SIGNAL_DIRECT_ALERT_EVENT}_{self._entry.runtime_data.device_id}",
+                        channel_id,
+                        event,
+                    )
                     await self._record(channel_id, event)
                 _LOGGER.warning("Camera channel %s alert stream ended; reconnecting", channel_id)
             except asyncio.CancelledError:

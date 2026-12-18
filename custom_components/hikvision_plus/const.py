@@ -18,6 +18,7 @@ CONF_DIRECT_CAMERA_DETECTIONS = "direct_camera_detections"
 CONF_DIRECT_CAMERA_PREVIEWS = "direct_camera_previews"
 CONF_CAMERA_USERNAME = "camera_username"
 CONF_CAMERA_PASSWORD = "camera_password"
+CONF_ALERT_GROUPS = "alert_groups"
 
 DEFAULT_PORT = 80
 DEFAULT_SSL_PORT = 443
@@ -78,6 +79,8 @@ DEFAULT_ENABLED_EVENTS = frozenset(
 STORAGE_EVENTS = frozenset({"diskfull", "diskerror", "recordingfailure"})
 
 SIGNAL_EVENT = f"{DOMAIN}_event"
+SIGNAL_ALERT_EVENT = f"{DOMAIN}_alert_event"
+SIGNAL_DIRECT_ALERT_EVENT = f"{DOMAIN}_direct_alert_event"
 
 ATTR_CHANNEL = "channel"
 ATTR_START = "start_time"

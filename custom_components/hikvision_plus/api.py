@@ -1006,8 +1006,10 @@ def async_register_api(hass: HomeAssistant) -> None:
         hass.http.register_view(view)
     # Person / vehicle detections (detections.py). Imported here, not at the
     # top: detections.py builds on this module's views and helpers.
+    from .alert_config import AlertConfigView
     from .detections import DetectionPictureView, DetectionsView, DetectionThumbView
 
+    hass.http.register_view(AlertConfigView())
     hass.http.register_view(DetectionsView())
     hass.http.register_view(DetectionPictureView())
     hass.http.register_view(DetectionThumbView())

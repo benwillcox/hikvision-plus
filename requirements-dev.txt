@@ -6,3 +6,4 @@ pyyaml
 aiohttp
 defusedxml
 yarl
+voluptuous

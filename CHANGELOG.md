@@ -5,6 +5,20 @@ features, the patch version for fixes. `manifest.json` carries the version HACS
 installs, and the frontend cache-busts on it — so an upgrade always ships a
 matching card.
 
+## Hikvision Plus 1.2.0
+
+- Added per-camera alert settings in the companion card, camera-to-camera
+  suppression, customizable Android notification channels and direct-camera
+  person/vehicle alerts.
+- Added notification links that open the triggering camera live in the
+  companion card.
+
+## Hikvision Plus 1.1.0
+
+- Added optional camera alert groups with multiple cameras and phones,
+  snapshots, per-camera cooldowns and advanced announcement and suppression
+  settings.
+
 ## Hikvision Plus 1.0.0
 
 - Renamed the integration domain to `hikvision_plus` and the built-in card to

@@ -3,7 +3,10 @@
   "name": "Hikvision Plus",
   "after_dependencies": [
     "media_source",
-    "lovelace"
+    "lovelace",
+    "mobile_app",
+    "sun",
+    "tts"
   ],
   "codeowners": [
     "@benwillcox"
@@ -22,5 +25,5 @@
   "requirements": [
     "defusedxml>=0.7.1"
   ],
-  "version": "1.0.0"
+  "version": "1.2.0"
 }

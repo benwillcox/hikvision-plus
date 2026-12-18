@@ -22,8 +22,10 @@ from homeassistant.helpers import (
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt as dt_util
 
+from .alerts import AlertManager
 from .api import async_register_api
 from .const import (
+    CONF_ALERT_GROUPS,
     CONF_EVENTS,
     CONF_RTSP_PORT,
     CONF_TIMEZONE,
@@ -96,11 +98,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: HikvisionConfigEntry) ->
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await coordinator.camera_detections.async_start()
-    # The NVR's event stream is one long-lived connection per client. Only
-    # open it when someone has chosen events to watch.
-    if _events_wanted(entry):
-        coordinator.start_event_listener()
-
     # Register the NVR itself before the platforms add their cameras. (The
     # cameras no longer name it as via_device; see entity.py.)
     info = api.device_info
@@ -123,12 +120,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: HikvisionConfigEntry) ->
         await _async_check_notifications(hass, entry, api)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    alerts = AlertManager(hass, entry, coordinator)
+    await alerts.async_start()
+    # One shared event stream serves both sensors and alert groups.
+    if _events_wanted(entry):
+        coordinator.start_event_listener()
     entry.async_on_unload(entry.add_update_listener(_async_reload_on_options))
     return True
 
 
 def _events_wanted(entry: HikvisionConfigEntry) -> bool:
-    """Whether to open the recorder's event stream.
+    """Whether sensors or alert groups need the recorder's event stream.
 
     New entries start with no events chosen. An entry carried over from the
     original integration that never had its options saved has no `events` key
@@ -136,7 +138,9 @@ def _events_wanted(entry: HikvisionConfigEntry) -> bool:
     their motion sensors would exist and never fire.
     """
     chosen = entry.options.get(CONF_EVENTS)
-    return chosen is None or bool(chosen)
+    return chosen is None or bool(chosen) or any(
+        group.get("enabled") for group in entry.options.get(CONF_ALERT_GROUPS, [])
+    )
 
 
 async def _async_check_notifications(

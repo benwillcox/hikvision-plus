@@ -40,7 +40,8 @@
           "direct_camera_detections": "Read detections directly from cameras",
           "direct_camera_previews": "Read previews directly from cameras",
           "camera_username": "Camera username",
-          "camera_password": "Camera password"
+          "camera_password": "Camera password",
+          "manage_alerts": "Manage camera alert groups"
         },
         "data_description": {
           "stream": "Main stream is full resolution. Sub stream is much lighter and starts faster.",
@@ -50,13 +51,74 @@
           "direct_camera_detections": "Use direct camera alerts for all channels instead of NVR search. Alerts are kept for 30 days; missed alerts cannot be recovered.",
           "direct_camera_previews": "Request 640 x 360 previews from all cameras. Use the NVR snapshot if a camera is unavailable.",
           "camera_username": "A shared account for the cameras, reachable from Home Assistant on HTTP port 80.",
-          "camera_password": "Leave blank to keep the previously saved camera password."
+          "camera_password": "Leave blank to keep the previously saved camera password.",
+          "manage_alerts": "Open alert group setup after saving these settings."
+        }
+      },
+      "alerts": {
+        "title": "Camera alert groups",
+        "description": "Add, edit or remove groups, then select Save alert settings.",
+        "menu_options": {
+          "add_alert": "Add an alert group",
+          "edit_alert": "Edit an alert group",
+          "remove_alert": "Remove an alert group",
+          "save_alerts": "Save alert settings"
+        }
+      },
+      "edit_alert": {
+        "title": "Edit an alert group",
+        "data": { "group": "Alert group" }
+      },
+      "remove_alert": {
+        "title": "Remove an alert group",
+        "data": { "group": "Alert group" }
+      },
+      "confirm_remove_alert": {
+        "title": "Remove alert group",
+        "description": "Remove the alert group {name}?"
+      },
+      "alert_group": {
+        "title": "Camera alert group",
+        "description": "Receive recorder event notifications on selected Home Assistant Companion App phones.",
+        "data": {
+          "name": "Group name",
+          "enabled": "Enable this group",
+          "channels": "Cameras",
+          "phones": "Phones",
+          "events": "Detection types",
+          "snapshot": "Include a snapshot",
+          "cooldown": "Minimum seconds between alerts per camera",
+          "tap_action": "When tapping the notification",
+          "dashboard_url": "Dashboard path",
+          "dark_only": "Only alert when dark",
+          "speakers": "Announcement speakers",
+          "suppress_automations": "Suppress after these automations",
+          "suppress_cameras": "Suppress after these cameras alert",
+          "suppression_window": "Suppression window in seconds"
+        },
+        "data_description": {
+          "channels": "Select exposed cameras on this recorder.",
+          "phones": "Select phones with Companion App notifications enabled.",
+          "events": "The recorder must send these event types to Home Assistant.",
+          "snapshot": "If a snapshot fails, the notification is sent without an image.",
+          "cooldown": "Cooldown is separate for each camera within this group.",
+          "dashboard_url": "A Home Assistant path, used when the tap destination is Dashboard.",
+          "speakers": "Optional. Uses Home Assistant Cloud text-to-speech.",
+          "suppress_automations": "Optional. Suppress alerts if any selected automation ran recently.",
+          "suppress_cameras": "Optional. Suppress when a selected camera has recently sent an alert."
         }
       }
     },
     "error": {
       "bad_timezone": "Not a time zone name Home Assistant knows.",
-      "camera_credentials_required": "Enter a camera username and password."
+      "camera_credentials_required": "Enter a camera username and password.",
+      "alert_name_required": "Enter a name for this group.",
+      "alert_selection_required": "Select at least one camera, phone, and detection type.",
+      "alert_phone_unavailable": "Every selected phone must have Companion App notifications enabled.",
+      "alert_dashboard_url": "Enter a Home Assistant path beginning with /."
+    },
+    "abort": {
+      "alert_not_found": "The alert group no longer exists."
     }
   },
   "services": {
