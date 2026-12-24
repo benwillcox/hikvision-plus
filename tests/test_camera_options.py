@@ -17,9 +17,11 @@ constants = sys.modules[f"{PACKAGE}.const"]
 class FakeVol:
     def __init__(self):
         self.defaults = {}
+        self.descriptions = {}
 
     def Required(self, key, **kwargs):
         self.defaults[key] = kwargs.get("default")
+        self.descriptions[key] = kwargs.get("description")
         return key
 
     Optional = Required
@@ -59,6 +61,7 @@ def options_handler(vol):
         "TextSelector": lambda value: value,
         "TextSelectorConfig": lambda **kwargs: kwargs,
         "TextSelectorType": SimpleNamespace(PASSWORD="password"),
+        "selector": lambda value: value,
     })
     future = ast.parse("from __future__ import annotations").body[0]
     exec(compile(ast.Module(body=[future, method], type_ignores=[]), str(SOURCE), "exec"), scope)
@@ -111,3 +114,26 @@ class CameraOptionsTests(unittest.IsolatedAsyncioTestCase):
         })
         self.assertFalse(result["data"]["direct_camera_detections"])
         self.assertFalse(result["data"]["direct_camera_previews"])
+
+    async def test_tts_entity_can_be_selected_and_cleared(self):
+        data = {"direct_camera_detections": False, "direct_camera_previews": False}
+        result = await self.handler(self.flow, {**data, "tts_entity": "tts.piper"})
+        self.assertEqual(result["data"]["tts_entity"], "tts.piper")
+        self.entry.options = result["data"]
+        form = await self.handler(self.flow)
+        self.assertEqual(form["data_schema"]["tts_entity"], {"entity": {"domain": "tts"}})
+        self.assertEqual(self.vol.descriptions["tts_entity"]["suggested_value"], "tts.piper")
+        result = await self.handler(self.flow, data)
+        self.assertNotIn("tts_entity", result["data"])
+
+    async def test_tts_sample_rate_option_is_opt_in_and_persisted(self):
+        await self.handler(self.flow)
+        self.assertIs(self.vol.defaults["tts_44100"], False)
+        result = await self.handler(self.flow, {
+            "direct_camera_detections": False, "direct_camera_previews": False,
+            "tts_entity": "tts.piper", "tts_44100": True,
+        })
+        self.entry.options = result["data"]
+        await self.handler(self.flow)
+        self.assertIs(self.vol.defaults["tts_44100"], True)
+        self.assertIs(self.entry.options["tts_44100"], True)

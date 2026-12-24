@@ -152,14 +152,26 @@ class AlertTests(unittest.IsolatedAsyncioTestCase):
         await self.flush()
         self.assertEqual(self.notify.await_count, 4)
         calls = [call.args[1] for call in self.notify.await_args_list]
-        self.assertEqual([call["device_id"] for call in calls], [
-            "phone1", "phone2", "phone1", "phone2",
-        ])
-        images = [call["data"]["image"] for call in calls]
-        self.assertEqual(images[0], images[1])
-        self.assertEqual(images[2], images[3])
-        self.assertNotEqual(images[0], images[2])
-        self.assertTrue((Path(self.temp.name) / images[0].removeprefix("/media/local/")).is_file())
+        self.assertCountEqual(
+            [(call["title"], call["device_id"]) for call in calls],
+            [(f"{name} motion detected", phone)
+             for name in ("Front", "Rear") for phone in ("phone1", "phone2")],
+        )
+        self.assertEqual(
+            [(call["data"]["ttl"], call["data"]["priority"]) for call in calls],
+            [(0, "high")] * 4,
+        )
+        images = {
+            title: {call["data"]["image"] for call in calls if call["title"] == title}
+            for title in ("Front motion detected", "Rear motion detected")
+        }
+        self.assertEqual([len(group_images) for group_images in images.values()], [1, 1])
+        self.assertNotEqual(images["Front motion detected"], images["Rear motion detected"])
+        for group_images in images.values():
+            image = next(iter(group_images))
+            self.assertTrue(
+                (Path(self.temp.name) / image.removeprefix("/media/local/")).is_file()
+            )
         self.api.async_snapshot.assert_any_await(1, 2)
         self.api.async_snapshot.assert_any_await(2, 1)
 
@@ -170,7 +182,9 @@ class AlertTests(unittest.IsolatedAsyncioTestCase):
             self.event()
             await self.flush()
         self.assertEqual(self.notify.await_count, 2)
-        self.assertNotIn("image", self.notify.await_args.args[1]["data"])
+        data = self.notify.await_args.args[1]["data"]
+        self.assertNotIn("image", data)
+        self.assertEqual((data["ttl"], data["priority"]), (0, "high"))
 
     async def test_dark_suppression_and_independent_group_cooldowns(self):
         first = group(dark_only=True, snapshot=False, suppress_automations=["automation.other"])
@@ -252,6 +266,127 @@ class AlertTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("image", data)
         self.hass.services.async_call.assert_awaited_once()
 
+    async def test_speakers_do_not_wait_for_snapshot_and_classification_starts_in_parallel(self):
+        snapshot_started = asyncio.Event()
+        release_snapshot = asyncio.Event()
+        classification_started = asyncio.Event()
+        speakers_started = asyncio.Event()
+
+        async def snapshot(_channel):
+            snapshot_started.set()
+            await release_snapshot.wait()
+            return "/media/local/snapshot.jpg"
+
+        async def subject(_event):
+            classification_started.set()
+            return "Person"
+
+        async def announce(*args, **kwargs):
+            speakers_started.set()
+
+        self.manager._snapshot = snapshot
+        self.manager._subject = subject
+        self.hass.services.async_call.side_effect = announce
+        self.manager.groups = [group(phones=["phone1"], speakers=["media_player.kitchen"])]
+        try:
+            self.event()
+            await asyncio.wait_for(snapshot_started.wait(), 1)
+            await asyncio.wait_for(classification_started.wait(), 1)
+            await asyncio.wait_for(speakers_started.wait(), 1)
+            self.notify.assert_not_awaited()
+        finally:
+            release_snapshot.set()
+            await self.flush()
+        self.assertEqual(self.notify.await_args.args[1]["data"]["image"],
+                         "/media/local/snapshot.jpg")
+        self.assertEqual(self.notify.await_args.args[1]["title"], "Front person detected")
+
+    async def test_slow_phone_and_speaker_do_not_block_other_destinations(self):
+        release = asyncio.Event()
+        phones_started = set()
+        speakers_started = set()
+        other_destinations_started = asyncio.Event()
+
+        async def notify(_hass, config, *_args):
+            phones_started.add(config["device_id"])
+            if config["device_id"] == "phone1":
+                await release.wait()
+            if config["device_id"] == "phone2":
+                other_destinations_started.set()
+
+        async def announce(_domain, _service, data, **_kwargs):
+            speakers_started.add(data["entity_id"])
+            if data["entity_id"] == "media_player.one":
+                await release.wait()
+
+        self.notify.side_effect = notify
+        self.hass.services.async_call.side_effect = announce
+        self.manager.groups = [group(
+            snapshot=False, phones=["phone1", "phone2"],
+            speakers=["media_player.one", "media_player.two", "media_player.three"],
+        )]
+        try:
+            self.event(target="human")
+            await asyncio.wait_for(other_destinations_started.wait(), 1)
+            for _ in range(10):
+                if len(speakers_started) == 3:
+                    break
+                await asyncio.sleep(0)
+            self.assertEqual(phones_started, {"phone1", "phone2"})
+            self.assertEqual(speakers_started, {
+                "media_player.one", "media_player.two", "media_player.three",
+            })
+            self.assertIn(1, self.manager.last_camera_alert)
+        finally:
+            release.set()
+            await self.flush()
+
+    async def test_unexpected_recipient_failures_do_not_stop_other_destinations(self):
+        async def notify(_hass, config, *_args):
+            if config["device_id"] == "phone1":
+                raise ValueError("phone failure")
+
+        async def announce(_domain, _service, data, **_kwargs):
+            if data["entity_id"] == "media_player.one":
+                raise ValueError("speaker failure")
+
+        self.notify.side_effect = notify
+        self.hass.services.async_call.side_effect = announce
+        self.manager.groups = [group(
+            snapshot=False, phones=["phone1", "phone2"],
+            speakers=["media_player.one", "media_player.two"],
+        )]
+        with self.assertLogs(alerts._LOGGER, level="ERROR") as logs:
+            self.event(target="human")
+            await self.flush()
+        self.assertEqual(self.notify.await_count, 2)
+        self.assertEqual(self.hass.services.async_call.await_count, 2)
+        self.assertIn(1, self.manager.last_camera_alert)
+        self.assertTrue(any("phone phone1 failed" in message for message in logs.output))
+        self.assertTrue(any(
+            "speaker media_player.one failed" in message for message in logs.output
+        ))
+
+    async def test_cancelling_alert_cancels_pending_snapshot(self):
+        started = asyncio.Event()
+        cancelled = asyncio.Event()
+
+        async def snapshot(_channel):
+            started.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                cancelled.set()
+
+        self.manager._snapshot = snapshot
+        self.manager.groups = [group(phones=["phone1"], speakers=["media_player.one"])]
+        self.event(target="human")
+        await asyncio.wait_for(started.wait(), 1)
+        self.tasks[0].cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await self.flush()
+        self.assertTrue(cancelled.is_set())
+
     async def test_card_tap_link_preserves_dashboard_query_and_fragment(self):
         self.manager.groups = [group(
             snapshot=False, tap_action="card",
@@ -328,6 +463,71 @@ class AlertTests(unittest.IsolatedAsyncioTestCase):
                 if target:
                     self.assertEqual(self.notify.await_args.args[1]["title"],
                                      f"Front {spoken} detected")
+
+    async def test_selected_tts_engine_is_used_for_all_cameras_and_speakers(self):
+        self.entry.options["tts_entity"] = "tts.piper"
+        self.states.data["tts.piper"] = types.SimpleNamespace(state="unknown")
+        self.manager.groups = [group(
+            snapshot=False, speakers=["media_player.kitchen", "media_player.hall"],
+        )]
+        self.event(channel=1, target="human")
+        self.event(channel=2, target="vehicle")
+        await self.flush()
+        calls = self.hass.services.async_call.await_args_list
+        self.assertEqual(len(calls), 4)
+        self.assertCountEqual(
+            [(call.args[0], call.args[1], call.args[2]["entity_id"],
+              call.args[2]["media_player_entity_id"], call.args[2]["message"],
+              call.args[2]["cache"]) for call in calls],
+            [("tts", "speak", "tts.piper", speaker, f"{name} {subject} detected", True)
+             for name, subject in (("Front", "person"), ("Rear", "vehicle"))
+             for speaker in ("media_player.kitchen", "media_player.hall")],
+        )
+        self.assertTrue(all("options" not in call.args[2] for call in calls))
+
+    async def test_opt_in_sample_rate_is_sent_to_selected_tts_for_each_speaker(self):
+        self.entry.options.update({"tts_entity": "tts.piper", "tts_44100": True})
+        self.states.data["tts.piper"] = types.SimpleNamespace(state="unknown")
+        self.manager.groups = [group(
+            snapshot=False, speakers=["media_player.kitchen", "media_player.hall"],
+        )]
+        self.event(target="human")
+        await self.flush()
+        calls = self.hass.services.async_call.await_args_list
+        self.assertEqual(len(calls), 2)
+        for call in calls:
+            self.assertEqual(call.args[:2], ("tts", "speak"))
+            self.assertEqual(call.args[2]["options"], {"preferred_sample_rate": 44100})
+            self.assertTrue(call.args[2]["cache"])
+
+    async def test_opt_in_sample_rate_does_not_change_legacy_cloud_calls(self):
+        self.entry.options["tts_44100"] = True
+        self.manager.groups = [group(snapshot=False, speakers=["media_player.kitchen"])]
+        self.event(target="human")
+        await self.flush()
+        self.hass.services.async_call.assert_awaited_once_with(
+            "tts", "cloud_say",
+            {"entity_id": "media_player.kitchen", "message": "Front person detected",
+             "cache": True},
+            blocking=True,
+        )
+
+    async def test_unavailable_selected_tts_does_not_fall_back_or_block_phone(self):
+        self.entry.options["tts_entity"] = "tts.piper"
+        self.manager.groups = [group(
+            snapshot=False, phones=["phone1"], speakers=["media_player.kitchen"],
+        )]
+        for state in (None, "unavailable"):
+            with self.subTest(state=state):
+                self.manager.last_alert.clear()
+                if state:
+                    self.states.data["tts.piper"] = types.SimpleNamespace(state=state)
+                with self.assertLogs(alerts._LOGGER, level="ERROR") as logs:
+                    self.event(target="human")
+                    await self.flush()
+                self.assertTrue(any("tts.piper is unavailable" in line for line in logs.output))
+        self.hass.services.async_call.assert_not_awaited()
+        self.assertEqual(self.notify.await_count, 2)
 
     async def test_speaker_uses_matching_direct_camera_classification(self):
         self.coordinator.camera_detections.direct_detections = True

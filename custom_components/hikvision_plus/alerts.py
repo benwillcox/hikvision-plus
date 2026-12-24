@@ -24,6 +24,8 @@ from .api import _camera_entity_id
 from .const import (
     CONF_ALERT_GROUPS,
     CONF_CHANNELS,
+    CONF_TTS_44100,
+    CONF_TTS_ENTITY,
     DOMAIN,
     SIGNAL_ALERT_EVENT,
     SIGNAL_DIRECT_ALERT_EVENT,
@@ -261,14 +263,21 @@ class AlertManager:
             "clickAction": url, "url": url,
             "ttl": 0, "priority": "high",
         }
-        if group["snapshot"]:
-            image = await self._snapshot(channel_id)
-            if image:
-                data["image"] = image
-        subject = await self._subject(event)
-        detected = subject.lower() if subject else _EVENT_NAMES[event_type].lower()
+        if not group["phones"] and not group["speakers"]:
+            return
+        subject_task = asyncio.create_task(self._subject(event))
+        snapshot_task = (
+            asyncio.create_task(self._snapshot(channel_id))
+            if group["snapshot"] and group["phones"] else None
+        )
         sent = False
-        for phone in group["phones"]:
+
+        async def send_phone(phone):
+            nonlocal sent
+            subject = await subject_task
+            image = await snapshot_task if snapshot_task else None
+            detected = subject.lower() if subject else _EVENT_NAMES[event_type].lower()
+            phone_data = {**data, **({"image": image} if image else {})}
             try:
                 await async_call_action_from_config(
                     self.hass,
@@ -276,28 +285,71 @@ class AlertManager:
                         "domain": "mobile_app", "type": "notify", "device_id": phone,
                         "title": f"{name} {detected} detected",
                         "message": f"{_EVENT_NAMES[event_type]} detected!",
-                        "data": data,
+                        "data": phone_data,
                     },
                     {},
                     None,
                 )
-                sent = True
             except HomeAssistantError:
                 _LOGGER.exception(
                     "Could not send alert for channel %s to phone %s", channel_id, phone
                 )
-        if sent:
-            self.last_camera_alert[channel_id] = time.monotonic()
-        for speaker in group["speakers"]:
+            else:
+                if not sent:
+                    self.last_camera_alert[channel_id] = time.monotonic()
+                    sent = True
+
+        async def announce(speaker):
+            subject = await subject_task
+            engine = self.entry.options.get(CONF_TTS_ENTITY)
+            message = f"{name} {subject.lower() if subject else 'motion'} detected"
+            if engine:
+                state = self.hass.states.get(engine)
+                if state is None or state.state == "unavailable":
+                    _LOGGER.error(
+                        "Could not announce alert on %s: TTS entity %s is unavailable",
+                        speaker, engine,
+                    )
+                    return
+                service = "speak"
+                service_data = {
+                    "entity_id": engine, "media_player_entity_id": speaker,
+                    "message": message, "cache": True,
+                }
+                if self.entry.options.get(CONF_TTS_44100, False):
+                    service_data["options"] = {"preferred_sample_rate": 44100}
+            else:
+                service = "cloud_say"
+                service_data = {"entity_id": speaker, "message": message, "cache": True}
             try:
                 await self.hass.services.async_call(
-                    "tts", "cloud_say",
-                    {
-                        "entity_id": speaker,
-                        "message": f"{name} {subject.lower() if subject else 'motion'} detected",
-                        "cache": True,
-                    },
-                    blocking=True,
+                    "tts", service, service_data, blocking=True,
                 )
             except HomeAssistantError:
                 _LOGGER.exception("Could not announce alert on %s", speaker)
+
+        destinations = [
+            *(("phone", phone, send_phone(phone)) for phone in group["phones"]),
+            *(("speaker", speaker, announce(speaker)) for speaker in group["speakers"]),
+        ]
+        shared_tasks = [("classification", subject_task)]
+        if snapshot_task:
+            shared_tasks.append(("snapshot", snapshot_task))
+        results = await asyncio.gather(
+            *(task for _, _, task in destinations),
+            *(task for _, task in shared_tasks),
+            return_exceptions=True,
+        )
+        labels = [
+            *(f"{kind} {destination}" for kind, destination, _ in destinations),
+            *(name for name, _ in shared_tasks),
+        ]
+        for label, result in zip(labels, results, strict=True):
+            if isinstance(result, BaseException) and not isinstance(result, Exception):
+                raise result
+            if isinstance(result, Exception):
+                _LOGGER.error(
+                    "Alert for channel %s: %s failed",
+                    channel_id, label,
+                    exc_info=(type(result), result, result.__traceback__),
+                )

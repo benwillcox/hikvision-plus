@@ -207,6 +207,15 @@ not locked out from earlier failed logins.
   Disk usage depends on the number and size of camera images.
   Direct previews request 640 × 360 JPEGs; if unavailable, the NVR snapshot is
   used and a warning is logged. Turn either setting off to use the NVR instead.
+- **Alert text-to-speech engine** — optionally select a Home Assistant TTS
+  entity, such as [Piper](https://www.home-assistant.io/integrations/piper/), for
+  all camera announcements on this recorder. Leave it empty for Home Assistant
+  Cloud TTS, the existing default. Install and configure Piper separately before
+  selecting it; clearing the selection restores Cloud TTS.
+- **Use 44.1 kHz announcement audio** — opt in if Google Cast speakers cut off
+  the start of announcements. This requests 44,100 Hz for every speaker using
+  the selected TTS entity; it does not affect the default Cloud TTS action.
+  Home Assistant may transcode the audio, which can add processing time.
 - Configure optional phone alerts in the companion card; see below.
 
 ## Camera alerts
@@ -222,7 +231,7 @@ its own:
   notification settings after the channel is created by a notification;
 - snapshot, minimum time between alerts per camera (default five minutes),
   dark-only restriction, and a camera, dashboard, or live-card tap destination;
-- optional Home Assistant Cloud TTS speakers and suppression after selected
+- optional TTS speaker announcements and suppression after selected
   cameras have alerted.
 
 The recorder must send the chosen events to Home Assistant; see
@@ -256,6 +265,9 @@ unavailable or ambiguous, the title uses the event type instead. Leave the
 notification channel blank to retain the default `CCTV <camera name>` channel.
 Speaker announcements say person or vehicle when classified, and otherwise
 retain the generic motion announcement.
+Snapshot retrieval and classification run concurrently. Once classified, each
+speaker is requested independently; each phone is notified independently as soon
+as the snapshot (if enabled) is ready. A slow destination does not delay others.
 The phone must be able to reach Home Assistant to load the image. Alert images
 are stored under the local media directory in `hikvision_plus/alerts`, served
 through authenticated media URLs, and removed after seven days by a daily
@@ -263,8 +275,15 @@ cleanup. If a snapshot cannot be obtained or local media is unavailable, the
 notification is sent without an image and a warning is logged. A failed phone
 notification or announcement is logged without preventing the other recipients.
 Dark-only requires `sun.sun` and suppresses alerts while it is unavailable;
-speaker announcements require Home Assistant Cloud TTS. Mobile delivery depends
-on the Companion App and its notification settings.
+speaker announcements require the selected TTS entity, or Home Assistant Cloud
+TTS when no entity is selected. An unavailable selected engine is logged; it
+does not fall back to the cloud. Mobile delivery depends on the Companion App
+and its notification settings.
+Android notifications request high-priority delivery (`ttl: 0` and
+`priority: high`), matching the original blueprint. This does not guarantee immediate
+delivery: snapshot retrieval can take time, and direct detections or matching
+their classification may add a two-second wait. It does not override Do Not
+Disturb or notification channel settings.
 
 Nothing is ticked under **Events to expose** at first: playback, the timeline
 and its person / vehicle markers need no events, and each event sensor keeps a

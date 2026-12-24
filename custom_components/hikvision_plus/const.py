@@ -19,6 +19,8 @@ CONF_DIRECT_CAMERA_PREVIEWS = "direct_camera_previews"
 CONF_CAMERA_USERNAME = "camera_username"
 CONF_CAMERA_PASSWORD = "camera_password"
 CONF_ALERT_GROUPS = "alert_groups"
+CONF_TTS_44100 = "tts_44100"
+CONF_TTS_ENTITY = "tts_entity"
 
 DEFAULT_PORT = 80
 DEFAULT_SSL_PORT = 443

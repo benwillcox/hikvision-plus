@@ -5,12 +5,20 @@ features, the patch version for fixes. `manifest.json` carries the version HACS
 installs, and the frontend cache-busts on it — so an upgrade always ships a
 matching card.
 
+## Hikvision Plus 1.3.0
+
+- Choose a shared text-to-speech engine, including local Piper, for camera
+  announcements. Existing configurations continue to use Home Assistant Cloud TTS.
+- Optionally request 44.1 kHz audio to prevent clipped announcements on some
+  Google Cast speakers.
+
 ## Hikvision Plus 1.2.0
 
 - Added per-camera alert settings in the companion card, camera-to-camera
   suppression, customizable Android notification channels and direct-camera
   person/vehicle alerts.
 - Include person or vehicle classification in camera alert announcements when available.
+- Send speaker and phone alerts independently to avoid delays from other destinations.
 - Added notification links that open the triggering camera live in the
   companion card.
 

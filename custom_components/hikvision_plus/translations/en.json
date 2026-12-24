@@ -41,6 +41,8 @@
           "direct_camera_previews": "Read previews directly from cameras",
           "camera_username": "Camera username",
           "camera_password": "Camera password",
+          "tts_entity": "Alert text-to-speech engine",
+          "tts_44100": "Use 44.1 kHz announcement audio",
           "manage_alerts": "Manage camera alert groups"
         },
         "data_description": {
@@ -52,6 +54,8 @@
           "direct_camera_previews": "Request 640 x 360 previews from all cameras. Use the NVR snapshot if a camera is unavailable.",
           "camera_username": "A shared account for the cameras, reachable from Home Assistant on HTTP port 80.",
           "camera_password": "Leave blank to keep the previously saved camera password.",
+          "tts_entity": "Used for all camera announcements on this recorder. Choose a TTS entity such as Piper, or leave empty to use Home Assistant Cloud TTS.",
+          "tts_44100": "Request 44.1 kHz for all announcements using a selected TTS entity. This can prevent clipped speech on some Google Cast speakers; it does not apply to the default Cloud TTS action.",
           "manage_alerts": "Open alert group setup after saving these settings."
         }
       },

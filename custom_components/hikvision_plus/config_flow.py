@@ -43,6 +43,8 @@ from .const import (
     CONF_SNAPSHOT_STREAM,
     CONF_STREAM,
     CONF_TIMEZONE,
+    CONF_TTS_44100,
+    CONF_TTS_ENTITY,
     CONF_USE_SSL,
     CONF_VERIFY_SSL,
     DEFAULT_ENABLED_EVENTS,
@@ -198,6 +200,8 @@ class HikvisionOptionsFlow(OptionsFlow):
                 errors["base"] = "camera_credentials_required"
             else:
                 options = {**current, **user_input, CONF_TIMEZONE: zone}
+                if not user_input.get(CONF_TTS_ENTITY):
+                    options.pop(CONF_TTS_ENTITY, None)
                 manage_alerts = options.pop("manage_alerts", False)
                 options.pop("camera_detection_channels", None)
                 if username:
@@ -284,6 +288,13 @@ class HikvisionOptionsFlow(OptionsFlow):
                 vol.Optional(CONF_CAMERA_PASSWORD): TextSelector(
                     TextSelectorConfig(type=TextSelectorType.PASSWORD)
                 ),
+                vol.Optional(
+                    CONF_TTS_ENTITY,
+                    description={"suggested_value": current.get(CONF_TTS_ENTITY)},
+                ): selector({"entity": {"domain": "tts"}}),
+                vol.Optional(
+                    CONF_TTS_44100, default=current.get(CONF_TTS_44100, False)
+                ): BooleanSelector(),
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
