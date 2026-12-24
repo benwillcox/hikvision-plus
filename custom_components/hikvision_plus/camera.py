@@ -90,6 +90,11 @@ class HikvisionCamera(HikvisionEntity, Camera):
         self, width: int | None = None, height: int | None = None
     ) -> bytes | None:
         try:
+            image = await self.coordinator.camera_detections.async_preview(
+                self.channel.id, self._snapshot_stream
+            )
+            if image is not None:
+                return image
             return await self.coordinator.api.async_snapshot(
                 self.channel.id, self._snapshot_stream
             )

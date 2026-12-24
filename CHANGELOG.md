@@ -7,6 +7,8 @@ matching card.
 
 ## Hikvision Plus 1.3.0
 
+- Prefer direct camera snapshots for camera entities and explicitly selected
+  snapshot streams, with the existing recorder fallback.
 - Choose a shared text-to-speech engine, including local Piper, for camera
   announcements. Existing configurations continue to use Home Assistant Cloud TTS.
 - Optionally request 44.1 kHz audio to prevent clipped announcements on some

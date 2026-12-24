@@ -107,6 +107,15 @@ class CameraDetectionTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertIsNone(await self.index.async_preview(1))
 
+    async def test_main_stream_preview_requests_native_camera_snapshot(self):
+        image = b"\xff\xd8\xfftest"
+        camera = types.SimpleNamespace(get_bytes=AsyncMock(return_value=image))
+        self.index._cameras[4] = camera
+        self.assertEqual(await self.index.async_preview(4, 1), image)
+        camera.get_bytes.assert_awaited_once_with(
+            "/ISAPI/Streaming/channels/101/picture?snapShotImageType=JPEG"
+        )
+
     async def test_preview_failure_falls_back_and_reports_recovery(self):
         camera = types.SimpleNamespace(
             get_bytes=AsyncMock(
@@ -121,6 +130,21 @@ class CameraDetectionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(logs.output), 2)
         self.assertIn("using the NVR snapshot", logs.output[0])
         self.assertIn("recovered", logs.output[1])
+
+    async def test_preview_recovery_is_tracked_separately_for_each_stream(self):
+        image = b"\xff\xd8\xffok"
+        camera = types.SimpleNamespace(get_bytes=AsyncMock(side_effect=[
+            isapi.HikvisionError("failed"), image, isapi.HikvisionError("failed"), image,
+        ]))
+        self.index._cameras[4] = camera
+        with self.assertLogs(camera_detections._LOGGER, level="INFO") as logs:
+            self.assertIsNone(await self.index.async_preview(4, 1))
+            self.assertEqual(await self.index.async_preview(4, 2), image)
+            self.assertIsNone(await self.index.async_preview(4, 1))
+            self.assertEqual(await self.index.async_preview(4, 1), image)
+        self.assertEqual(len(logs.output), 2)
+        self.assertIn("stream 1 preview failed", logs.output[0])
+        self.assertIn("stream 1 preview recovered", logs.output[1])
 
     def event(self, target: str, *, state: str = "active", timestamp: str | None = None):
         stamp = timestamp if timestamp is not None else self.now.isoformat()

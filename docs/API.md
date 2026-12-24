@@ -142,10 +142,11 @@ few seconds while a page is on screen; the card uses it for its REC badges.
 
 ### `GET /api/hikvision_plus/{device_id}/{channel}/snapshot`
 
-A JPEG, right now. With no `stream` parameter and direct previews enabled,
-cameras are asked for a 640 × 360 JPEG using their configured camera
-credentials. If the camera request fails, a warning is logged and the NVR
-snapshot is used. An explicit `stream` always selects the NVR snapshot.
+A JPEG, right now. With direct previews enabled, the requested stream is
+retrieved from the camera using the configured camera credentials. Sub-stream
+requests ask for a 640 × 360 JPEG; main-stream requests use the camera's native
+snapshot size. If the camera request fails, a warning is logged and the NVR
+snapshot is used.
 
 | Query | Default | Notes |
 |---|---|---|

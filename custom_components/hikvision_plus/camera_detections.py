@@ -24,6 +24,7 @@ from .const import (
     CONF_DIRECT_CAMERA_PREVIEWS,
     DOMAIN,
     SIGNAL_DIRECT_ALERT_EVENT,
+    STREAM_SUB,
 )
 from .isapi import AuthError, Event, HikvisionError, HikvisionISAPI
 
@@ -67,7 +68,7 @@ class CameraDetections:
         self.direct_detections = entry.options.get(CONF_DIRECT_CAMERA_DETECTIONS, True)
         self.direct_previews = entry.options.get(CONF_DIRECT_CAMERA_PREVIEWS, True)
         self._cameras: dict[int, HikvisionISAPI] = {}
-        self._preview_failures: set[int] = set()
+        self._preview_failures: set[tuple[int, int]] = set()
 
     async def async_start(self) -> None:
         data = await self._store.async_load()
@@ -111,29 +112,30 @@ class CameraDetections:
                     f"{DOMAIN}-camera-detections-{channel.id}",
                 )
 
-    async def async_preview(self, channel_id: int) -> bytes | None:
-        """Get a small widescreen still from a configured camera."""
+    async def async_preview(self, channel_id: int, stream: int = STREAM_SUB) -> bytes | None:
+        """Get a still from the selected stream of a configured camera."""
         camera = self._cameras.get(channel_id) if self.direct_previews else None
         if camera is None:
             return None
+        key = (channel_id, stream)
         try:
-            image = await camera.get_bytes(
-                "/ISAPI/Streaming/channels/102/picture"
-                "?snapShotImageType=JPEG&videoResolutionWidth=640&videoResolutionHeight=360"
-            )
+            path = f"/ISAPI/Streaming/channels/{100 + stream}/picture?snapShotImageType=JPEG"
+            if stream == STREAM_SUB:
+                path += "&videoResolutionWidth=640&videoResolutionHeight=360"
+            image = await camera.get_bytes(path)
             if not image.startswith(b"\xff\xd8\xff"):
                 raise HikvisionError("Camera did not return a JPEG")
         except (HikvisionError, aiohttp.ClientError, OSError, TimeoutError) as err:
-            if channel_id not in self._preview_failures:
+            if key not in self._preview_failures:
                 _LOGGER.warning(
-                    "Camera channel %s preview failed: %s; using the NVR snapshot",
-                    channel_id, err,
+                    "Camera channel %s stream %s preview failed: %s; using the NVR snapshot",
+                    channel_id, stream, err,
                 )
-                self._preview_failures.add(channel_id)
+                self._preview_failures.add(key)
             return None
-        if channel_id in self._preview_failures:
-            _LOGGER.info("Camera channel %s preview recovered", channel_id)
-            self._preview_failures.discard(channel_id)
+        if key in self._preview_failures:
+            _LOGGER.info("Camera channel %s stream %s preview recovered", channel_id, stream)
+            self._preview_failures.discard(key)
         return image
 
     def supports(self, channel_id: int) -> bool:

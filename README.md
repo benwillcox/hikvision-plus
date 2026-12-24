@@ -73,8 +73,10 @@ the alert. Direct camera detections replace NVR smart-search results rather
 than combining with them; turn the option off to use NVR search instead.
 
 **Read previews directly from cameras** is a separate, global option, also on
-by default. It requests a 640 × 360 camera snapshot and falls back to the NVR
-snapshot if that request fails.
+by default. It applies to card previews, camera entity images, and alert
+snapshots. Sub-stream previews request 640 × 360; main-stream requests use the
+camera's native snapshot size. If direct access fails, the NVR snapshot is used.
+The actual dimensions depend on the device.
 
 The direct-detection approach has been tested with a DS-7616NI-I2/16P running
 V4.61.030 build 240123 and DS-2CD2386G2-ISU/SL cameras. Other models and
@@ -205,8 +207,9 @@ not locked out from earlier failed logins.
   Assistant's private storage for the same 30 days and appears in the card's
   photo list. Earlier alerts and alerts without a JPEG have no photo.
   Disk usage depends on the number and size of camera images.
-  Direct previews request 640 × 360 JPEGs; if unavailable, the NVR snapshot is
-  used and a warning is logged. Turn either setting off to use the NVR instead.
+  Direct sub-stream previews request 640 × 360 JPEGs; main-stream previews use
+  the camera's native snapshot size. If unavailable, the NVR snapshot is used
+  and a warning is logged. Turn either setting off to use the NVR instead.
 - **Alert text-to-speech engine** — optionally select a Home Assistant TTS
   entity, such as [Piper](https://www.home-assistant.io/integrations/piper/), for
   all camera announcements on this recorder. Leave it empty for Home Assistant

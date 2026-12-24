@@ -291,9 +291,7 @@ class SnapshotView(_BaseView):
         coordinator = _get_coordinator(request.app["hass"], device_id)
         chan = _get_channel(coordinator, channel)
         stream = _int_param(request, "stream", 2, 2) or 2
-        image = None
-        if "stream" not in request.query:
-            image = await coordinator.camera_detections.async_preview(chan.id)
+        image = await coordinator.camera_detections.async_preview(chan.id, stream)
         if image is None:
             image = await coordinator.api.async_snapshot(chan.id, stream)
         return web.Response(
